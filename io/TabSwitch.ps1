@@ -19,6 +19,23 @@ public class TabClick {
 '@
 
 # Finds the tab label (space separated words, e.g. '일일 의사별 예약 리스트') in the tab row by OCR and clicks it.
+# The label as written, then (for a name of several words) with the spaces removed: the OCR often joins a tab name into one word.
+function Get-TabLabelVariants([string]$Label) {
+    $l = ($Label -replace '\s+', ' ').Trim(); $v = @($l)
+    if ($l -match ' ') { $v += ($l -replace ' ', '') }
+    $v
+}
+
+# $Want = the label's words; returns the runs of consecutive OCR words (same text row) that spell it. A one-word label also matches inside a longer word.
+function Find-TabLabelHits($Ws, [string[]]$Want) {
+    $ws = @($Ws); $hits = @()
+    for ($i = 0; $i -le $ws.Count - $Want.Count; $i++) {
+        $ok = $true
+        for ($k = 0; $k -lt $Want.Count; $k++) { if (($ws[$i + $k].Text -ne $Want[$k] -and -not ($Want.Count -eq 1 -and $ws[$i + $k].Text -like ('*' + $Want[$k] + '*'))) -or [math]::Abs($ws[$i + $k].Y - $ws[$i].Y) -gt 8) { $ok = $false; break } }
+        if ($ok) { $hits += , @($ws[$i..($i + $Want.Count - 1)]) }
+    }
+    $hits
+}
 function Select-EmrTab($Cfg, [string]$Label, [string]$Row = 'tab', [int]$ProcId = 0, [switch]$NoClick) {   # Row: 'tab' (tab rows) | 'toolbar' (top button bar)
     $p = if ($ProcId) { Get-Process -Id $ProcId -ErrorAction SilentlyContinue } else { Get-EmrProcess $Cfg }
     if (-not $p) { throw (New-EmrError 'window' 'EMR is not running') }
@@ -35,11 +52,10 @@ function Select-EmrTab($Cfg, [string]$Label, [string]$Row = 'tab', [int]$ProcId 
         $band = Get-CropScaled $bmp 0 $by0 $bmp.Width $bh 2
         try { $ws = @(Invoke-OcrBitmap $band | ForEach-Object { [pscustomobject]@{ Text = $_.Text; X = $_.X / 2; Y = $_.Y / 2 + $by0; W = $_.W / 2; H = $_.H / 2 } }) } finally { $band.Dispose() }
     } finally { $bmp.Dispose() }
-    $want = @($Label -split '\s+'); $hits = @()
-    for ($i = 0; $i -le $ws.Count - $want.Count; $i++) {
-        $ok = $true
-        for ($k = 0; $k -lt $want.Count; $k++) { if (($ws[$i + $k].Text -ne $want[$k] -and -not ($want.Count -eq 1 -and $ws[$i + $k].Text -like ('*' + $want[$k] + '*'))) -or [math]::Abs($ws[$i + $k].Y - $ws[$i].Y) -gt 8) { $ok = $false; break } }
-        if ($ok) { $hits += , @($ws[$i..($i + $want.Count - 1)]) }
+    $hits = @(); $want = @()
+    foreach ($lv in (Get-TabLabelVariants $Label)) {   # the OCR may read a tab name as several words or as one (\"A B C\" -> \"ABC\")
+        $want = @($lv -split '\s+'); $hits = @(Find-TabLabelHits $ws $want)
+        if ($hits.Count) { break }
     }
     # the same word can be both a toolbar button (higher) and a tab (lower): pick by row
     $hit = $null
