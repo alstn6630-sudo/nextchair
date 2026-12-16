@@ -10,6 +10,11 @@ function New-TestRow($s, $e, $no, $nm) { [pscustomobject]@{ Start = [timespan]$s
 $p1 = @((New-TestRow '09:00' '09:30' '11111111' 'A'), (New-TestRow '09:00' '09:30' '22222222' 'B'))
 $acc = @(Merge-EmrPageRows @() $p1); T 'merge-same-page-keeps-both' $acc.Count 2
 T 'merge-overlap-dropped' @(Merge-EmrPageRows $acc @((New-TestRow '09:00' '09:30' '22222222' 'B'), (New-TestRow '10:00' '10:30' '33333333' 'C'))).Count 3
+$da = @([pscustomobject]@{ Start = [timespan]'09:00'; End = [timespan]'09:30'; Y = 0; Name = 'A'; PtNo = '11111111'; Plan = ''; Memo = ''; Dept = '' })
+$db = @([pscustomobject]@{ Start = [timespan]'09:00'; End = [timespan]'09:30'; Y = 0; Name = 'A'; PtNo = '11111111'; Plan = ''; Memo = ''; Dept = 'PR' })
+T 'merge-dept-filled-from-repeat' @(Merge-EmrPageRows $da $db)[0].Dept 'PR'
+T 'merge-dept-kept' @(Merge-EmrPageRows $db $da)[0].Dept 'PR'
+T 'merge-dept-absent-prop-ok' @(Merge-EmrPageRows $acc @((New-TestRow '09:00' '09:30' '22222222' 'B'))).Count 2
 T 'merge-name-fallback' @(Merge-EmrPageRows $acc @((New-TestRow '09:00' '09:30' '(판독 불가)' 'B'))).Count 2
 T 'merge-fully-unread-dropped' @(Merge-EmrPageRows $acc @((New-TestRow '09:00' '09:30' '(판독 불가)' '(판독 불가)'))).Count 2
 T 'merge-new-patient-same-time' @(Merge-EmrPageRows $acc @((New-TestRow '09:00' '09:30' '44444444' 'D'))).Count 3

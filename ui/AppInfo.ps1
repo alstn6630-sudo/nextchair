@@ -1,7 +1,7 @@
 ﻿# AppInfo.ps1 - app name, version and window titles in one place.
 $script:AppNameKo = '넥스트체어'
 $script:AppNameEn = 'NextChair'
-$script:AppVersion = '1.0.2'
+$script:AppVersion = '1.0.3'
 function Get-AppTitle([string]$Owner) {
     $base = "$script:AppNameKo $script:AppNameEn"
     if ($Owner) { return "$base - $Owner  (v$script:AppVersion)" }

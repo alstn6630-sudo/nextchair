@@ -79,6 +79,12 @@ public static class GridImg {
     return -1;
   }
   // Cell crop for OCR: copy, whiten vertical grid lines (text never fills a column of pixels), white margin, enlarge.
+  // Number of dark (text-like) pixels in the rectangle: whether a cell holds anything at all, even letters the OCR cannot read.
+  public static int DarkCount(Bitmap b, int x0, int y0, int x1, int y1) {
+    x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(b.Width, x1); y1 = Math.Min(b.Height, y1); int n = 0;
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { Color c = b.GetPixel(x, y); if ((0.299 * c.R + 0.587 * c.G + 0.114 * c.B) < 150) n++; }
+    return n;
+  }
   public static Bitmap CropPadClean(Bitmap src, int x, int y, int w, int h, int pad, int scale) {
     Bitmap c = new Bitmap(w, h);
     for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) c.SetPixel(xx, yy, src.GetPixel(x + xx, y + yy));
@@ -98,7 +104,7 @@ public static class GridImg {
 # edges to the grid lines next to its title. The phone/guardian columns stay out (an edge never moves into them).
 function Set-GridColumnEdges($G, [System.Drawing.Bitmap]$Bmp, [int]$Y0, [int]$Y1, [double]$TimeX0) {
     if (-not $G.Titles) { return $G }
-    foreach ($k in 'Name', 'PtNo', 'Plan', 'Memo') {
+    foreach ($k in 'Name', 'PtNo', 'Dept', 'Plan', 'Memo') {
         $r = $G[$k]; $t = $G.Titles[$k]; if (-not $r -or -not $t) { continue }
         $lx = [GridImg]::LineX($Bmp, $Y0, $Y1, [int]$t[0] - 2, [int][math]::Max(0, $t[0] - 90), 0.8)
         $rx = [GridImg]::LineX($Bmp, $Y0, $Y1, [int]$t[1] + 2, [int][math]::Min($Bmp.Width - 1, $t[1] + 400), 0.8)
@@ -166,9 +172,9 @@ function Read-DailyTimes([System.Drawing.Bitmap]$Bmp, [bool]$AllowPartialBottom 
             $crop = Get-CropScaled $Bmp 0 $ty $tw $th $cand.S; $q = $cand.S
             try { $ws2 = @(Invoke-OcrBitmap $crop | Where-Object { "$($_.Text)".Trim() } | ForEach-Object { [pscustomobject]@{ Text = $_.Text; X = $_.X / $q; Y = $ty + $_.Y / $q; W = $_.W / $q; H = $_.H / $q } }) } catch { $ws2 = @() } finally { $crop.Dispose() }
         }
-        try { $gg = Get-GridColumnRanges $ws2 $x0 $hx1 $Bmp.Width; $nn = @('Name', 'PtNo', 'Plan', 'Memo', 'Phone' | Where-Object { $gg[$_] }).Count } catch { $nn = -1 }
+        try { $gg = Get-GridColumnRanges $ws2 $x0 $hx1 $Bmp.Width; $nn = @('Name', 'PtNo', 'Dept', 'Plan', 'Memo', 'Phone' | Where-Object { $gg[$_] }).Count } catch { $nn = -1 }
         if ($nn -gt $bestN) { $bestN = $nn; $best = @($ws2 | Sort-Object X) }
-        if ($bestN -ge 5) { break }
+        if ($bestN -ge 6) { break }
     }
     $header = $best
     $y0 = [int]($hs[0].Y + $hs[0].H + 2); $h = $Bmp.Height - $y0   # just under the first header line: the first data row must stay inside the crop
@@ -230,7 +236,7 @@ function Get-GridColumnRanges($HeaderWords, [double]$TimeX0, [double]$TimeX1, [d
         if ($last -and ($w.X - $last.R) -lt 8) { $last.Text += $w.Text; $last.R = [math]::Max($last.R, $w.X + $w.W) }
         else { [void]$hs.Add([pscustomobject]@{ Text = [string]$w.Text; X = [double]$w.X; R = [double]($w.X + $w.W) }) }
     }
-    $out = @{ Name = $null; PtNo = $null; Plan = $null; Memo = $null; Phone = $null; Titles = @{} }
+    $out = @{ Name = $null; PtNo = $null; Dept = $null; Plan = $null; Memo = $null; Phone = $null; Titles = @{} }
     $phone = @(); $phoneR = $null
     for ($i = 0; $i -lt $hs.Count; $i++) {
         $h = $hs[$i]; $tx = $h.Text -replace '\s', ''
@@ -247,6 +253,7 @@ function Get-GridColumnRanges($HeaderWords, [double]$TimeX0, [double]$TimeX1, [d
         $pt = ($tx -match '^환자') -and $tx.Length -le 5   # 환자명 / 환자번호, also when the last syllables are misread (환자텸, 환자련호)
         if ((($tx -match '^환자명') -or ($pt -and $tx.Length -eq 3)) -and -not $out.Name) { $out.Name = @($r[0], [int][math]::Min($r[1], $TimeX0)); $out.Titles.Name = @($h.X, $h.R) }
         elseif ((($tx -match '^환자번호') -or ($pt -and $tx.Length -eq 4)) -and -not $out.PtNo) { $out.PtNo = @($r[0], [int][math]::Min($r[1], $TimeX0)); $out.Titles.PtNo = @($h.X, $h.R) }
+        elseif (($tx -match '^[진친]?[료로][과괘파]') -and -not $out.Dept) { $out.Dept = $r; $out.Titles.Dept = @($h.X, $h.R) }
         elseif ($tx -match '^([치지]료계|참고)') {
             $k = if ($tx -match '^[치지]료계') { 'Plan' } else { 'Memo' }
             if ($out[$k] -or -not $out.Phone) { continue }
@@ -274,9 +281,9 @@ function Repair-PlanOcrText([string]$Text) {
 }
 
 # Pure: OCR words (bitmap coordinates) -> per row @{ Name; PtNo; Plan; Memo }, same order as $Rows.
-function ConvertFrom-OcrRowText($Words, $Rows, $Ranges, [double]$RowH) {
+function ConvertFrom-OcrRowText($Words, $Rows, $Ranges, [double]$RowH, $Ink = $null) {
     $rows = @($Rows); $cells = @{}
-    $cols = @('Name', 'PtNo', 'Plan', 'Memo')
+    $cols = @('Name', 'PtNo', 'Dept', 'Plan', 'Memo')
     foreach ($w in @($Words | Sort-Object X)) {
         if (-not "$($w.Text)".Trim() -or "$($w.Text)" -match '^[|│¦]+$') { continue }   # a lone bar is a grid line, never text
         $cx = $w.X + $w.W / 2; $cy = $w.Y + $w.H / 2
@@ -291,11 +298,15 @@ function ConvertFrom-OcrRowText($Words, $Rows, $Ranges, [double]$RowH) {
         $o = [ordered]@{}
         foreach ($c in $cols) {
             $v = if ($cells.ContainsKey("$i|$c")) { $cells["$i|$c"].Trim() } else { '' }
-            if ($c -ne 'PtNo') { $v = ($v -replace '0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}', '').Trim() }   # phone-like text is never shown
+            if ($c -notin 'PtNo', 'Dept') { $v = ($v -replace '0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}', '').Trim() }   # phone-like text is never shown
             if ($c -in 'Plan', 'Memo') { $v = Repair-PlanOcrText $v }
-            if (-not $Ranges[$c]) { $v = '(판독 불가)' }
+            if (-not $Ranges[$c]) { $v = $(if ($c -eq 'Dept') { '' } else { '(판독 불가)' }) }
             elseif ($c -eq 'PtNo') { $dg = $v -replace '\D', ''; $v = if ($dg -match '^\d{6,10}$') { $dg } else { '(판독 불가)' } }
             elseif ($c -eq 'Name' -and -not $v) { $v = '(판독 불가)' }
+            elseif ($c -eq 'Dept') {   # the Korean OCR reads "PR" but never the Latin "IM" cell (live 2026-12-17): PR if read as PR; any other mark in the cell (read text or bare ink) is IM; an empty cell stays unknown
+                $dl = ($v -replace '[^A-Za-z]', '').ToUpper(); $mark = [bool]($v -or ($Ink -and $i -lt @($Ink).Count -and @($Ink)[$i]))
+                $v = if ($dl -eq 'PR') { 'PR' } elseif ($mark -and $cells.ContainsKey("$i|Name")) { 'IM' } else { '' }
+            }
             $o[$c] = $v
         }
         [pscustomobject]$o
@@ -312,19 +323,26 @@ function Read-DailyRowText([System.Drawing.Bitmap]$Bmp, $Res) {
         $yEnd = [int][math]::Min($Bmp.Height, $ys[-1] + $rowH)   # rows only: grid lines stop under the last row
         $g = Set-GridColumnEdges $g $Bmp ([int]$Res.Y0) $yEnd $Res.TimeX0
         $words = @(); $pad = 10
-        foreach ($pair in @(@('Name', 'PtNo'), @('Plan', 'Memo'))) {
+        foreach ($pair in @(@('Name', 'PtNo'), @('Dept'), @('Plan', 'Memo'))) {
             $rs = @(); foreach ($k in $pair) { if ($g[$k]) { $rs += , $g[$k] } }   # keep each @(x0,x1) pair intact (a pipeline would flatten them)
             if (-not $rs.Count) { continue }
             $cx0 = [int](($rs | ForEach-Object { $_[0] } | Measure-Object -Minimum).Minimum); $cx1 = [int][math]::Min($Bmp.Width, ($rs | ForEach-Object { $_[1] } | Measure-Object -Maximum).Maximum)
+            if ($g.Phone -and $pair[0] -eq 'Dept' -and $cx0 -lt $g.Phone[1] -and $cx0 -ge $g.Phone[0]) { $cx0 = [int]$g.Phone[1]; $g.Dept = @($cx0, $cx1) }   # a grid line snapped a few px into the phone column: keep clear of it
             if ($cx1 - $cx0 -lt 8) { continue }
             if ($g.Phone -and $cx0 -lt $g.Phone[1] -and $cx1 -gt $g.Phone[0]) { continue }
             $hh = $yEnd - [int]$Res.Y0; if ($hh -lt 8) { continue }
-            $crop = [GridImg]::CropPadClean($Bmp, $cx0, [int]$Res.Y0, ($cx1 - $cx0), $hh, $pad, 3)
-            try { $words += @(Invoke-OcrBitmap $crop | ForEach-Object { [pscustomobject]@{ Text = $_.Text; X = $cx0 + $_.X / 3 - $pad; Y = $Res.Y0 + $_.Y / 3 - $pad; W = $_.W / 3; H = $_.H / 3 } }) } finally { $crop.Dispose() }
+            try {   # one column failing must not cost the others
+                $crop = [GridImg]::CropPadClean($Bmp, $cx0, [int]$Res.Y0, ($cx1 - $cx0), $hh, $pad, 3)
+                try { $words += @(Invoke-OcrBitmap $crop | ForEach-Object { [pscustomobject]@{ Text = $_.Text; X = $cx0 + $_.X / 3 - $pad; Y = $Res.Y0 + $_.Y / 3 - $pad; W = $_.W / 3; H = $_.H / 3 } }) } finally { $crop.Dispose() }
+            } catch {}
         }
-        $out = @(ConvertFrom-OcrRowText $words $rows $g $rowH)
+        $ink = $null   # per row: is there anything in the clinic cell (the OCR cannot read the Latin "IM")
+        if ($g.Dept) {
+            try { $hw = [int][math]::Max(3, [math]::Min($rowH / 2 - 3, 9)); $ink = @($rows | ForEach-Object { [GridImg]::DarkCount($Bmp, [int]$g.Dept[0], [int]($_.Y - $hw), [int]$g.Dept[1], [int]($_.Y + $hw)) -ge 6 }) } catch { $ink = $null }
+        }
+        $out = @(ConvertFrom-OcrRowText $words $rows $g $rowH $ink)
     } catch {
-        $out = @($rows | ForEach-Object { [pscustomobject]@{ Name = $un; PtNo = $un; Plan = $un; Memo = $un } })
+        $out = @($rows | ForEach-Object { [pscustomobject]@{ Name = $un; PtNo = $un; Dept = ''; Plan = $un; Memo = $un } })
     }
     [pscustomobject]@{ Rows = $out; Unread = @($out | Where-Object { $_.Name -eq $un -or $_.PtNo -eq $un }).Count }
 }

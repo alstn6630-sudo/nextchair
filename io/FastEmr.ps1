@@ -179,7 +179,11 @@ function Merge-EmrPageRows($Acc, $PageRows) {
     foreach ($r in @($PageRows)) {
         $hit = -1
         for ($i = 0; $i -lt $acc.Count -and $hit -lt 0; $i++) { if (-not $used[$i] -and (Test-EmrSameRow $acc[$i] $r)) { $hit = $i } }
-        if ($hit -ge 0) { $used[$hit] = $true } else { [void]$out.Add($r) }
+        if ($hit -ge 0) {
+            $used[$hit] = $true
+            $pd = $acc[$hit].PSObject.Properties['Dept']; $rd = $r.PSObject.Properties['Dept']   # a repeat that has the clinic fills in a row first seen cut off at the page edge
+            if ($pd -and $rd -and -not $pd.Value -and $rd.Value) { $pd.Value = $rd.Value }
+        } else { [void]$out.Add($r) }
     }
     $out.ToArray()   # callers wrap in @()
 }
@@ -198,7 +202,7 @@ function Read-EmrDayFast($H, [datetime]$Day) {
         $txt = Read-DailyRowText $bmp $res   # same bitmap; never throws; patient text stays in memory
         $bmp.Dispose()
         $times = @($res.Rows)
-        $pageRows = @(for ($i = 0; $i -lt $times.Count; $i++) { $x = $txt.Rows[$i]; [pscustomobject]@{ Start = $times[$i].Start; End = $times[$i].End; Y = $times[$i].Y; Page = $page; Name = $x.Name; PtNo = $x.PtNo; Plan = $x.Plan; Memo = $x.Memo } })
+        $pageRows = @(for ($i = 0; $i -lt $times.Count; $i++) { $x = $txt.Rows[$i]; [pscustomobject]@{ Start = $times[$i].Start; End = $times[$i].End; Y = $times[$i].Y; Page = $page; Name = $x.Name; PtNo = $x.PtNo; Dept = $x.Dept; Plan = $x.Plan; Memo = $x.Memo } })
         $key = ($times | ForEach-Object { "$($_.Start)-$($_.End)" }) -join ','
         if ($page -gt 0 -and $key -eq $prevKey) { break }
         $all = @(Merge-EmrPageRows $all $pageRows)   # pages overlap; two patients at the same time both stay
@@ -209,7 +213,7 @@ function Read-EmrDayFast($H, [datetime]$Day) {
     [void][GridScroll]::ToTop($H.Form)
     if ((Get-EmrFastDate $H).Date -ne $Day.Date) { throw (New-EmrError 'date' 'The EMR date changed while reading; stopped.') }
     if ($all.Count -eq 0) { throw (New-EmrError 'ocr' 'No appointment rows could be read although the EMR showed data.') }
-    @($all | ForEach-Object { New-Busy ($Day.Date + $_.Start) ($Day.Date + $_.End) 'appt' -Name $_.Name -PtNo $_.PtNo -Plan $_.Plan -Memo $_.Memo })
+    @($all | ForEach-Object { New-Busy ($Day.Date + $_.Start) ($Day.Date + $_.End) 'appt' -Name $_.Name -PtNo $_.PtNo -Plan $_.Plan -Memo $_.Memo -Clinic $_.Dept })
 }
 
 # Stage 2: patient times for each non-skipped day.

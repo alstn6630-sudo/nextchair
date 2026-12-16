@@ -16,4 +16,17 @@ T 'clinic-slash-other' (Get-ApptClinic (B '가나다 / 보철')) 'PR'
 T 'name-clean'       (Get-ApptDisplayName (B '가나다 / IM')) '가나다'
 T 'name-clean-plain' (Get-ApptDisplayName (B '가나다')) '가나다'
 T 'name-clean-null'  ($null -eq (Get-ApptDisplayName (B $null))) $true
+# the real EMR has a 진료과 column (IM / PR); it wins over the name tag
+function C($clinic, $name = '가나다') { New-Busy ([datetime]'2026-12-16 09:00') ([datetime]'2026-12-16 09:30') 'appt' -Name $name -Clinic $clinic }
+T 'col-im'        (Get-ApptClinic (C 'IM')) 'IM'
+T 'col-im-ocr-l'  (Get-ApptClinic (C 'lM')) 'IM'
+T 'col-im-ocr-1'  (Get-ApptClinic (C '1M')) 'IM'
+T 'col-im-space'  (Get-ApptClinic (C 'I M')) 'IM'
+T 'col-pr'        (Get-ApptClinic (C 'PR')) 'PR'
+T 'col-pr-beats-nametag' (Get-ApptClinic (C 'PR' '가나다 / IM')) 'PR'
+T 'col-unread-uses-name' (Get-ApptClinic (C '(판독 불가)' '가나다 / IM')) 'IM'
+T 'col-empty-uses-pr' (Get-ApptClinic (C '')) 'PR'
+T 'col-pr-punct'  (Get-ApptClinic (C 'PR.')) 'PR'
+T 'col-im-punct'  (Get-ApptClinic (C 'lM.')) 'IM'
+T 'col-im-lower'  (Get-ApptClinic (C 'im')) 'IM'
 if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n CLINIC CHECKS PASSED" -ForegroundColor Green }

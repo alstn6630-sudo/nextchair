@@ -5,13 +5,21 @@ function New-Interval([datetime]$Start, [datetime]$End) {
 }
 
 # Text fields are optional, untyped (a [string] would turn $null into ''), memory only, and never used in free-time calculation.
-function New-Busy([datetime]$Start, [datetime]$End, [string]$Kind = 'busy', $Name = $null, $PtNo = $null, $Plan = $null, $Memo = $null, $Label = $null) {
-    [pscustomobject]@{ Start = $Start; End = $End; Kind = $Kind; Name = $Name; PtNo = $PtNo; Plan = $Plan; Memo = $Memo; Label = $Label }
+function New-Busy([datetime]$Start, [datetime]$End, [string]$Kind = 'busy', $Name = $null, $PtNo = $null, $Plan = $null, $Memo = $null, $Label = $null, $Clinic = $null) {
+    [pscustomobject]@{ Start = $Start; End = $End; Kind = $Kind; Name = $Name; PtNo = $PtNo; Plan = $Plan; Memo = $Memo; Label = $Label; Clinic = $Clinic }
 }
 
 # The reservation list writes an implant-center booking as "이름 / IM". 'IM' = implant center, 'PR' = prosthodontics (everything else).
 $script:ClinicTagPattern = '(?i)\s*[/／]\s*[I1l|]M\s*$'
-function Get-ApptClinic($Block) { if ($Block -and "$($Block.Name)" -match $script:ClinicTagPattern) { 'IM' } else { 'PR' } }
+function Get-ApptClinic($Block) {   # the 진료과 column ("IM" implant center, "PR" prosthodontics) wins; the " / IM" name tag is only a fallback
+    if ($Block) {
+        $c = ("$($Block.Clinic)" -replace '[^A-Za-z0-9|]', '')
+        if ($c -match "^[I1l|]M$") { return "IM" }
+        if ($c -match "^PR$") { return "PR" }
+        if ("$($Block.Name)" -match $script:ClinicTagPattern) { return "IM" }
+    }
+    "PR"
+}
 function Get-ApptDisplayName($Block) { if ($null -eq $Block -or $null -eq $Block.Name) { return $null }; ("$($Block.Name)" -replace $script:ClinicTagPattern, '').Trim() }
 # Sorted, overlapping/touching intervals merged. Zero/negative-length intervals dropped.
 function Merge-Intervals($Intervals) {

@@ -90,4 +90,25 @@ T 'plan-fix-live' @(@('FI ipper OeI ivery', '| i pper i mpress ion', 'I i pper C
 T 'plan-fix-live2' @(@('0enture Check-up', 'Temporary Sett ng', 'Treatment PIan 출정', 'SpI int Check & 조정', 'Border MoIding & Fu', 'Wa〉〈 Denture Try-in', 'Wax Denture Try-in', 'Spl int Delivery', 'Oenture repai r', '임풀란트제거', '임시 치마 제작', 'Setting', 'FI Upper Check-up', 'Border Molding & FI') | ForEach-Object { Repair-PlanOcrText $_ }) @('Denture Check-up', 'Temporary Setting', 'Treatment Plan 출정', 'Splint Check & 조정', 'Border Molding & Fu', 'Wax Denture Try-in', 'Wax Denture Try-in', 'Splint Delivery', 'Denture repair', '임플란트제거', '임시치아 제작', 'Setting', 'Fl Upper Check-up', 'Border Molding & FI')
 $sb = @((New-Busy ([datetime]'2027-01-04 09:00') ([datetime]'2027-01-04 09:30') 'appt' -Name 'A' -PtNo '(판독 불가)'), (New-Busy ([datetime]'2027-01-04 10:00') ([datetime]'2027-01-04 10:30') 'appt' -Name 'B' -PtNo '12345678'), (New-Busy ([datetime]'2027-01-04 13:30') ([datetime]'2027-01-04 18:00') 'session'))
 T 'text-stats' @((Get-TextReadStats $sb).Rows, (Get-TextReadStats $sb).Unread) @(2, 1)
+# 진료과 column (IM / PR) is read as its own column
+T 'col-live-dept' @(($null -ne $g6.Dept), ($g6.Dept[0] -ge $g6.Phone[1] - 5), ($g6.Dept[1] -le 527)) @($true, $true, $true)
+$gd = @{ Name = @(0, 100); PtNo = @(100, 174); Dept = @(450, 520); Plan = @(584, 814); Memo = @(814, 941) }
+$dr = @(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103), (OW '99887766' 110 103), (OW 'IM' 470 103), (OW '크라운' 600 103), (OW 'ZZ둘째' 20 125), (OW '12345678' 110 125), (OW 'PR' 470 125)) @($rows[0], $rows[1]) $gd 22)
+T 'row-dept' @($dr[0].Dept, $dr[1].Dept) @('IM', 'PR')
+T 'row-dept-others-intact' @($dr[0].Name, $dr[0].PtNo, $dr[0].Plan) @('ZZ테스트', '99887766', '크라운')
+T 'row-dept-missing-col' (@(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103)) @($rows[0]) @{ Name = @(0, 100); PtNo = @(100, 174) } 22)[0].Dept) ''
+# the Korean OCR reads "PR" but never the Latin "IM" cell: judged by ink in the cell (Ink = one bool per row), not by an empty name/cell alone
+$de = @(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103), (OW '99887766' 110 103), (OW 'ZZ둘째' 20 125), (OW '12345678' 110 125), (OW 'PR' 470 125)) @($rows[0], $rows[1], $rows[2]) $gd 22 @($true, $true, $true))
+T 'row-dept-ink-is-im' @($de[0].Dept, $de[1].Dept) @('IM', 'PR')
+T 'row-dept-ink-unread-row' $de[2].Dept ''
+$dn = @(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103), (OW '99887766' 110 103)) @($rows[0]) $gd 22 @($false))
+T 'row-dept-no-ink-unknown' $dn[0].Dept ''
+$dn2 = @(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103), (OW '99887766' 110 103)) @($rows[0]) $gd 22)
+T 'row-dept-no-ink-info-unknown' $dn2[0].Dept ''
+$dj = @(ConvertFrom-OcrRowText @((OW 'ZZ테스트' 20 103), (OW 'IN' 470 103), (OW 'ZZ둘째' 20 125), (OW 'P R.' 470 125), (OW 'ZZ셋째' 20 147), (OW '가' 470 147)) @($rows[0], $rows[1], $rows[2]) $gd 22 @($false, $false, $false))
+T 'row-dept-junk-is-im-pr-punct' @($dj[0].Dept, $dj[1].Dept, $dj[2].Dept) @('IM', 'PR', 'IM')
+# header title misreads of 진료과 still give a Dept column
+$hd = @(@($live | Where-Object { $_.Text -ne '진료과' }) + (HW '친료과' 467 34))
+T 'col-dept-misread-title' ($null -ne (Get-GridColumnRanges $hd 175 259 3186).Dept) $true
+T 'col-plan-not-dept' @(($g6.Dept[1] -le 527), ($g6.Plan[0] -ge $g6.Phone[1])) @($true, $true)
 if ($script:fail -eq 0) { Write-Host "ALL $($script:n) SCREEN CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
