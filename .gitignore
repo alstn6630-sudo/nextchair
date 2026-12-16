@@ -1,0 +1,26 @@
+# NextChair - nothing private goes to GitHub. (design F10)
+# user files (created from the *.default.json files on first start)
+config/settings.json
+config/doctors.json
+config/columns.json
+config/update.json
+config/credential.dat
+config/login_refused.flag
+config/backup/
+# patient / case data, logs, scratch, builds, backups
+data/
+logs/
+temp/
+dist/
+backup/
+# handover and design documents hold names of the hospital and people: local only
+docs/
+design_now.png
+design_gemini.md
+*.png
+# cua-driver binaries ship only as a release file; the notices and VERSION stay
+tools/cua-driver/*
+!tools/cua-driver/VERSION
+!tools/cua-driver/LICENSE
+!tools/cua-driver/THIRD_PARTY_NOTICES.md
+추후_수정사항.md
