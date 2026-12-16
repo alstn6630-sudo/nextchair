@@ -1,0 +1,56 @@
+﻿{
+    "work":  [
+                 [
+                     "09:00",
+                     "12:30"
+                 ],
+                 [
+                     "13:30",
+                     "18:00"
+                 ]
+             ],
+    "weekdays":  [
+                     1,
+                     2,
+                     3,
+                     4,
+                     5
+                 ],
+    "workdaysToShow":  5,
+    "defaultOffsetDays":  28,
+    "slotGridMinutes":  30,
+    "durationsMinutes":  [
+                             30,
+                             60,
+                             90,
+                             120
+                         ],
+    "defaultDurationMinutes":  60,
+    "emr":  {
+                "processName":  "FKHIS.Main",
+                "doctorName":  "",
+                "screenName":  "일일 의사별 예약 리스트",
+                "deptScreenName":  "일일 과별 예약 리스트",
+                "timeoutSeconds":  60,
+                "exePath":  "C:\\EGMAIN-KF\\WinUI\\FKHIS.Main.Exe",
+                "exeArgs":  "FKHISStart REAL M",
+                "loginTimeoutSeconds":  300,
+                "loginDept":  "보철과"
+            },
+    "cuaDriverExe":  "tools\\cua-driver\\cua-driver.exe",
+    "cuaSession":  "nextchair",
+    "watchFolder":  "",
+    "tempFolder":  "temp",
+    "caseTally":  {
+                      "yearStarts":  {
+                                         "1":  "2026-03-02",
+                                         "2":  "2025-03-01",
+                                         "3":  "2024-03-01"
+                                     },
+                      "startDate":  "2025-03-01",
+                      "autoStart":  false,
+                      "pauseSeconds":  3,
+                      "todayRefreshMinutes":  60
+                  },
+    "setupDone":  false
+}

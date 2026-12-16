@@ -1,0 +1,19 @@
+﻿{ "treatments": [
+  { "name": "체크(1·3·6개월, 1년, 보철장착 후, 보철·임플란트)", "minutes": 30 },
+  { "name": "인상채득(지대주 인상 포함)", "minutes": 30 },
+  { "name": "Prep & Impression", "minutes": 90 },
+  { "name": "Prep & Temporary", "minutes": 90 },
+  { "name": "Remove & Temporary", "minutes": 60 },
+  { "name": "임시치아 제작", "minutes": 30 },
+  { "name": "Temporary Setting·임시고정", "minutes": 60 },
+  { "name": "Permanent Setting", "minutes": 30 },
+  { "name": "Border Molding & 최종인상(Denture)", "minutes": 90 },
+  { "name": "Denture Impression", "minutes": 30 },
+  { "name": "Wax Denture Try-in", "minutes": 30 },
+  { "name": "Denture Delivery", "minutes": 60 },
+  { "name": "Denture Check-up", "minutes": 30 },
+  { "name": "Denture Repair", "minutes": 30 },
+  { "name": "Treatment Plan 설정·임플란트 상담", "minutes": 30 },
+  { "name": "임플란트 제거", "minutes": 60 },
+  { "name": "Splint Delivery·조정", "minutes": 30 }
+] }
