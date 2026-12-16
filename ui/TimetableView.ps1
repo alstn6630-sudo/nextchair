@@ -212,13 +212,14 @@ function New-TtGdi([double]$NameSize = 10) {
         HeadFont = New-Object System.Drawing.Font($f, 11, $bold)
         AxisFont = New-Object System.Drawing.Font($f, 9)
         Bg = (& $C '#F4F6F4'); Ink1 = (& $C '#181D19'); Ink2 = (& $C '#3B433D'); Ink3 = (& $C '#6E7770'); Dim = (& $C '#9AA39C')
-        FreeText = (& $C '#15803D'); BadgeText = (& $C '#15803D')
+        FreeText = (& $C '#04290F'); BadgeText = (& $C '#15803D')
         NoColor = (& $C '#6E7770'); Dark = (& $C '#181D19'); Mid = (& $C '#3B433D'); Soft = (& $C '#6E7770'); Green = (& $C '#15803D')   # older key names, same palette
         White = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::White)
         Excl = (& $B '#E6EAE7')
-        ApptPen = (& $P '#C5CEC7' 1); ApptBar = (& $B '#15803D')
-        FreeFill = (& $B '#EFFBF3'); FreePen = (& $P '#BBF7D0' 1)
-        HoverFill = (& $B '#DCFCE7'); HoverPen = (& $P '#16A34A' 2)
+        ApptPen = (& $P '#D3D9D5' 1); ApptBar = (& $B '#8C968F')
+        ApptFillPr = (& $B '#EEF1F4'); ApptBarPr = (& $B '#7A8CA3'); ApptFillIm = (& $B '#F4EEE4'); ApptBarIm = (& $B '#B59A6A')   # booked time stays quiet: prosthodontics = cool gray, implant center = warm beige
+        FreeFill = (& $B '#2BD96B'); FreePen = (& $P '#0E9F46' 1)   # the only saturated color: free time that fits
+        HoverFill = (& $B '#6BEA97'); HoverPen = (& $P '#0B7A36' 2)
         SelPen = (& $P '#15803D' 2); SelPen1 = (& $P '#15803D' 1); SelBar = (& $B '#15803D')
         BadgeFill = (& $B '#DCFCE7')
         GridPen = (& $P '#DCE2DD' 1); HalfPen = (& $P '#E6EAE7' 1)
@@ -232,11 +233,11 @@ function Remove-TtGdi($Gdi) { if ($Gdi) { foreach ($v in $Gdi.Values) { if ($v -
 function Get-TtApptLines($Block, [int]$Fit, [switch]$Compact) {
     $hm = $Block.Start.ToString('HH:mm')
     if ($Compact) {   # side-by-side lanes: start time + name, then the plan; no number or note
-        $main = if ($null -eq $Block.Name) { "$hm 예약" } else { "$hm $($Block.Name)" }
+        $main = if ($null -eq $Block.Name) { "$hm 예약" } else { "$hm $(Get-ApptDisplayName $Block)" }
         $plan = if ($Fit -ge 2) { if ($null -eq $Block.Plan) { '' } else { [string]$Block.Plan } } else { $null }
         return [pscustomobject]@{ Main = $main; No = ''; Plan = $plan; Memo = $null; More = ''; L1Ellipsis = [bool]($Fit -le 1 -and $Block.Plan) }
     }
-    $main = if ($null -eq $Block.Name) { "$hm 예약" } else { "$hm $($Block.Name)" }
+    $main = if ($null -eq $Block.Name) { "$hm 예약" } else { "$hm $(Get-ApptDisplayName $Block)" }
     $plan = if ($Fit -ge 2) { if ($null -eq $Block.Plan) { '' } else { [string]$Block.Plan } } else { $null }
     $memo = if ($Fit -ge 3) { if ($null -eq $Block.Memo) { '' } else { [string]$Block.Memo } } else { $null }
     $more = if ($Fit -eq 2 -and $Block.Memo) { '…' } else { '' }
@@ -399,8 +400,9 @@ function Invoke-TtPaint($g, $Items, $Layout, $Gdi, $SelKey, $Clip = $null, $Hove
                 if ($sel) { $g.DrawRectangle($Gdi.SelPen1, $r.X, $r.Y, $r.Width - 1, $r.Height - 1) }
             }
             'appt' {
-                $g.FillRectangle($Gdi.White, $r); $g.DrawRectangle($(if ($sel) { $Gdi.SelPen } else { $Gdi.ApptPen }), $r.X, $r.Y, $r.Width, $r.Height)
-                $g.FillRectangle($Gdi.ApptBar, $r.X, $r.Y, [single]$L.Bar, $r.Height)
+                $im = ((Get-ApptClinic $it.Ref) -eq 'IM')
+                $g.FillRectangle($(if ($im) { $Gdi.ApptFillIm } else { $Gdi.ApptFillPr }), $r); $g.DrawRectangle($(if ($sel) { $Gdi.SelPen } else { $Gdi.ApptPen }), $r.X, $r.Y, $r.Width, $r.Height)
+                $g.FillRectangle($(if ($im) { $Gdi.ApptBarIm } else { $Gdi.ApptBarPr }), $r.X, $r.Y, [single]$L.Bar, $r.Height)
                 $st = $g.Save(); $g.IntersectClip($r)
                 $padX = if ($it.Lanes -gt 1) { $L.PadXLane } else { $L.PadX }; $padY = $L.PadY
                 $lh = $Gdi.NameFont.Height; $th = $Gdi.TextFont.Height

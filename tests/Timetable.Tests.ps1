@@ -104,9 +104,9 @@ $script:Last = [pscustomobject]@{ Start = $mon; End = [datetime]'2027-01-08'; Bl
 [void][TtWin]::ShowWindow($f.Handle, 4); Update-Timetable 60 0 -Full
 T 'week-title' @($wl.Text, $wp.Enabled, $wn.Enabled) @('2027년 1월 4일 ~ 8일', $false, $false)
 $bm = New-Object System.Drawing.Bitmap $v.Canvas.Width, $v.Canvas.Height; $v.Canvas.DrawToBitmap($bm, (New-Object System.Drawing.Rectangle(0, 0, $bm.Width, $bm.Height)))
-$fc = @($script:TtItems | Where-Object { $_.Kind -eq 'free' -and $_.Day -eq [datetime]'2027-01-05' })[0].Rect; $px = $bm.GetPixel([int]($fc.X + $fc.Width / 2), [int]($fc.Y + $fc.Height - 6)); T 'px-free-green' @($px.R, $px.G, $px.B) @(239, 251, 243)
+$fc = @($script:TtItems | Where-Object { $_.Kind -eq 'free' -and $_.Day -eq [datetime]'2027-01-05' })[0].Rect; $px = $bm.GetPixel([int]($fc.X + $fc.Width / 2), [int]($fc.Y + $fc.Height - 6)); T 'px-free-green' @($px.R, $px.G, $px.B) @(43, 217, 107)
 $xr = @($script:TtItems | Where-Object Kind -eq 'excl')[0].Rect; $px = $bm.GetPixel([int]($xr.X + $xr.Width / 2), [int]($xr.Y + $xr.Height - 6)); T 'px-excl' @($px.R, $px.G, $px.B) @(230, 234, 231)
-$cr = @($script:TtItems | Where-Object { $_.Kind -eq 'appt' -and $_.Ref.Name -eq 'C' })[0].Rect; $px = $bm.GetPixel([int]($cr.X + 1), [int]($cr.Y + $cr.Height / 2)); T 'px-appt-bar' @($px.R, $px.G, $px.B) @(21, 128, 61)
+$cr = @($script:TtItems | Where-Object { $_.Kind -eq 'appt' -and $_.Ref.Name -eq 'C' })[0].Rect; $px = $bm.GetPixel([int]($cr.X + 1), [int]($cr.Y + $cr.Height / 2)); T 'px-appt-bar' @($px.R, $px.G, $px.B) @(122, 140, 163)
 $px = $bm.GetPixel(5, [int]($script:TtLayout.HeadH + 40)); T 'px-bg' @($px.R, $px.G, $px.B) @(244, 246, 244)
 $script:TtHoverKey = @($script:TtItems | Where-Object Kind -eq 'free')[0].Key
 $gdi0 = [TtWin]::GetGuiResources([Diagnostics.Process]::GetCurrentProcess().Handle, 0)

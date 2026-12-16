@@ -9,6 +9,10 @@ function New-Busy([datetime]$Start, [datetime]$End, [string]$Kind = 'busy', $Nam
     [pscustomobject]@{ Start = $Start; End = $End; Kind = $Kind; Name = $Name; PtNo = $PtNo; Plan = $Plan; Memo = $Memo; Label = $Label }
 }
 
+# The reservation list writes an implant-center booking as "이름 / IM". 'IM' = implant center, 'PR' = prosthodontics (everything else).
+$script:ClinicTagPattern = '(?i)\s*[/／]\s*[I1l|]M\s*$'
+function Get-ApptClinic($Block) { if ($Block -and "$($Block.Name)" -match $script:ClinicTagPattern) { 'IM' } else { 'PR' } }
+function Get-ApptDisplayName($Block) { if ($null -eq $Block -or $null -eq $Block.Name) { return $null }; ("$($Block.Name)" -replace $script:ClinicTagPattern, '').Trim() }
 # Sorted, overlapping/touching intervals merged. Zero/negative-length intervals dropped.
 function Merge-Intervals($Intervals) {
     $list = @($Intervals | Where-Object { $_.End -gt $_.Start } | Sort-Object Start)
