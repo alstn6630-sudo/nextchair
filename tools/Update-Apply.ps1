@@ -41,6 +41,16 @@ function Merge-UpdateKeys($User, $Default) {
     $changed
 }
 
+# The cua-driver daemon outlives the program and locks tools\cua-driver\*.exe: stop the ones that run from this install (the program starts it again when needed). Returns how many were stopped.
+function Stop-UpdateCuaDaemon([string]$Root) {
+    $n = 0; $dir = (Join-Path $Root 'tools\cua-driver').TrimEnd('\') + '\'
+    foreach ($p in @(Get-Process -Name 'cua-driver*' -ErrorAction SilentlyContinue)) {
+        $path = ''; try { $path = "$($p.Path)" } catch {}
+        if ($path -and $path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; [void]$p.WaitForExit(5000); $n++ } catch {} }
+    }
+    $n
+}
+
 function Invoke-UpdateApply([string]$Root, [string]$NewDir, [string]$ToolsDir = '', [int]$WaitPid = 0, [string]$OldVersion = '', [string]$NewVersion = '', [string]$Note = '', [switch]$NoRestart) {
     $enc = New-Object Text.UTF8Encoding $true
     $backup = Join-Path (Join-Path $Root 'backup') ($OldVersion -replace '[\\/:*?"<>|]', '_')
@@ -57,6 +67,7 @@ function Invoke-UpdateApply([string]$Root, [string]$NewDir, [string]$ToolsDir = 
             if ((Get-Item $src).PSIsContainer) { $skip = if ($it -eq 'tools' -and -not $ToolsDir) { @('cua-driver') } else { @() }; Copy-UpdateTree $src $dst (New-Object System.Collections.ArrayList) $skip }
             else { $d = Split-Path $dst -Parent; if (-not (Test-Path $d)) { [void](New-Item -ItemType Directory -Path $d -Force) }; Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop }
         }
+        if ($ToolsDir) { [void](Stop-UpdateCuaDaemon $Root) }
         # 2. new files over old ones
         foreach ($d in $script:UpdCodeDirs) { Copy-UpdateTree (Join-Path $NewDir $d) (Join-Path $Root $d) $added }
         Copy-UpdateTree (Join-Path $NewDir 'tools') (Join-Path $Root 'tools') $added @('cua-driver')

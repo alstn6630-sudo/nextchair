@@ -416,12 +416,14 @@ function Invoke-UpdateNow($rel) {
     if (-not (Invoke-UpdatePrepare $root $stopWork)) { return }
     $form.Cursor = [System.Windows.Forms.Cursors]::WaitCursor; Set-Status "새 버전 $($rel.Version)을 받는 중... (잠시 기다려 주세요)"
     try {
+        $ProgressPreference = 'SilentlyContinue'
         $pk = Save-UpdatePackage $rel $root
         $tmp = Join-Path $root 'temp\update'; $ap = Join-Path $tmp 'Update-Apply.ps1'
         Copy-Item (Join-Path $pk.Dir 'tools\Update-Apply.ps1') $ap -Force
         $note = ("$($rel.Notes)" -split '\r?\n' | Where-Object { $_.Trim() } | Select-Object -First 1)
-        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $ap + '"'), '-Root', ('"' + $root + '"'), '-NewDir', ('"' + $pk.Dir + '"'), '-WaitPid', $PID, '-OldVersion', $script:AppVersion, '-NewVersion', $rel.Version, '-Note', ('"' + ("$note" -replace '"', "'") + '"'))
+        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $ap + '"'), '-Root', ('"' + $root + '"'), '-NewDir', ('"' + $pk.Dir + '"'), '-WaitPid', $PID, '-OldVersion', $script:AppVersion, '-NewVersion', $rel.Version)
         if ($pk.ToolsDir) { $argList += @('-ToolsDir', ('"' + $pk.ToolsDir + '"')) }
+        $argList += @('-Note', ('"' + (("$note" -replace '"', "'") -replace '\\+$', '') + '"'))
         Write-Log "update: applying $($script:AppVersion) -> $($rel.Version)"
         Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -WindowStyle Hidden
         $script:CaseCloseDone = $true; $form.Close()

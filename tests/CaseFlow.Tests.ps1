@@ -196,7 +196,7 @@ $cfg.DoctorName = 'ZZ의사'
 $tmp = Join-Path $env:TEMP ('caseflow_' + [guid]::NewGuid().ToString('N')); Seed-Old $tmp 'ZZ의사' @('2026-11-30', '2026-12-01', '2026-12-02')
 $s = New-TestRun -Tmp $tmp; Invoke-CaseWorkerLoop $cfg $s $now $sleep 4
 $st = Import-CaseStore $tmp 'ZZ의사'
-T 'backfill-loop-reads' ($script:read -join ',') '11-30,12-01,12-02,12-03'
+T 'backfill-loop-reads' ($script:read -join ',') '12-03,11-30,12-01,12-02'
 T 'backfill-loop-marked' @($st.Days['2026-11-30'].MemoFilled, $st.Days['2026-12-02'].MemoFilled, $st.Days['2026-12-02'].Status) @($true, $true, 'done')
 T 'backfill-loop-memo-saved' @(@($st.Rows | Where-Object { $_.Date.ToString('MM-dd') -eq '11-30' }).Count, (@($st.Rows | Where-Object { $_.Date.ToString('MM-dd') -eq '11-30' })[0]).Memo) @(1, 'ZZ비밀메모')
 [void](Get-Events $s)
@@ -211,13 +211,13 @@ T 'backfill-not-for-others' ($script:read -join ',') '12-03'
 # a new unread day comes before the backfill
 $tmp3 = Join-Path $env:TEMP ('caseflow_' + [guid]::NewGuid().ToString('N')); Seed-Old $tmp3 'ZZ의사' @('2026-11-30')
 $s = New-TestRun -Tmp $tmp3; Invoke-CaseWorkerLoop $cfg $s $now $sleep 4
-T 'backfill-after-new' ($script:read -join ',') '12-01,12-02,11-30,12-03'
+T 'backfill-after-new' ($script:read -join ',') '12-01,12-02,12-03,11-30'
 [void](Get-Events $s)
 # a backfill read that fails never writes a failed stamp (the day stays done) and is not tried again in this run
 $tmp4 = Join-Path $env:TEMP ('caseflow_' + [guid]::NewGuid().ToString('N')); Seed-Old $tmp4 'ZZ의사' @('2026-11-30', '2026-12-01', '2026-12-02'); $script:failMap = @{ '11-30' = 'ocr' }
 $s = New-TestRun -Tmp $tmp4; Invoke-CaseWorkerLoop $cfg $s $now $sleep 4
 $st = Import-CaseStore $tmp4 'ZZ의사'; $script:failMap = @{}
-T 'backfill-fail-no-stamp' @(($script:read -join ','), $st.Days['2026-11-30'].Status, $st.Days['2026-11-30'].Fails, $st.Days['2026-11-30'].MemoFilled) @('11-30,12-01,12-02,12-03', 'done', 0, $false)
+T 'backfill-fail-no-stamp' @(($script:read -join ','), $st.Days['2026-11-30'].Status, $st.Days['2026-11-30'].Fails, $st.Days['2026-11-30'].MemoFilled) @('12-03,11-30,12-01,12-02', 'done', 0, $false)
 [void](Get-Events $s)
 
 if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CASE FLOW CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }

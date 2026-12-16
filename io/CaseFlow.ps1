@@ -132,7 +132,7 @@ function Invoke-CaseWorkerLoop($Cfg, $Sync, [scriptblock]$Now = { Get-Date }, [s
             $todayWork = ($tNow.Date -ge $start.Date) -and (Test-CaseWorkday $tNow.Date $Cfg)
             $act = Get-CaseNextAction $pending $tNow $waitUntil $lastToday $refresh $todayWork
             $isBack = $false
-            if ($act.Reason -ne 'backoff' -and $pending.Count -eq 0 -and $back.Count) { $act = [pscustomobject]@{ Kind = 'read'; Date = $back[0]; Until = $null; Reason = 'backfill' }; $isBack = $true }
+            if ($act.Reason -ne 'backoff' -and $act.Kind -ne 'read' -and $pending.Count -eq 0 -and $back.Count) { $act = [pscustomobject]@{ Kind = 'read'; Date = $back[0]; Until = $null; Reason = 'backfill' }; $isBack = $true }
             if ($act.Kind -ne 'read') {
                 if ($act.Kind -eq 'idle') {
                     if ($session.Captured) {   # caught up: put the EMR back once and hide the cursor
