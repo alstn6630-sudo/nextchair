@@ -73,7 +73,7 @@ T 'ui-case-toggle' ($null -ne $script:CaseView.Toggle) $true
 T 'ui size' @($form.Width, $form.Height, $form.MinimumSize.Width, $form.MinimumSize.Height) @(1180, 780, 1000, 680)
 T 'ui no calendar' ($null -eq (Get-Command Update-Calendar -ErrorAction SilentlyContinue)) $true
 T 'ui host anchor' ($tt.Host.Anchor.ToString()) 'Top, Bottom, Left, Right'
-T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '엑셀 파일 조회,결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,진단 정보 저장,업데이트 확인'
+T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '엑셀 파일 조회,결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,문제 보고…,업데이트 확인'
 function Get-OwnVisible($c) { [System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($c, @(2)) }
 $btnBackCond.Enabled = $false; $sw1 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick)); $btnBackCond.Enabled = $true; $sw2 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick))
 T 'ui-back-cancel-swap' @($sw1 + $sw2) @($true, $false, $false, $false, $true, $true)

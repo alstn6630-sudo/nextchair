@@ -30,7 +30,7 @@ $pageSlot = New-Object System.Windows.Forms.TabPage; $pageSlot.Text = '빈 시�
 $tabs.TabPages.Add($pageSlot); $tabs.TabPages.Add($pageCase)
 [void]$tabs.Handle; $form.PerformLayout()
 # The free-slot tab holds three panels (1 doctor -> 2 conditions -> 3 timetable, ui\SlotFlow.ps1) above one shared status line.
-. (Join-Path $root 'ui\TimetableView.ps1'); . (Join-Path $root 'core\AvailList.ps1'); . (Join-Path $root 'ui\AvailListView.ps1'); . (Join-Path $root 'core\SlotPlan.ps1'); . (Join-Path $root 'ui\SlotFlow.ps1'); . (Join-Path $root 'ui\FirstRun.ps1')
+. (Join-Path $root 'ui\TimetableView.ps1'); . (Join-Path $root 'core\AvailList.ps1'); . (Join-Path $root 'ui\AvailListView.ps1'); . (Join-Path $root 'core\SlotPlan.ps1'); . (Join-Path $root 'ui\SlotFlow.ps1'); . (Join-Path $root 'ui\FirstRun.ps1'); . (Join-Path $root 'ui\ProblemReport.ps1')
 [void](New-SlotFlowPages $pageSlot $cfg $root)
 $resPanel = $script:SlotUi.Result
 $cw = $resPanel.ClientSize.Width; $ch = $resPanel.ClientSize.Height
@@ -75,7 +75,7 @@ $btnNext = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnNext.
 $btnLogin = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnLogin.Text = 'EMR 로그인 정보'; $btnLogin.Visible = $false
 $btnDoc = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnDoc.Text = '내 이름(PC 주인) 설정'; $btnDoc.Visible = $false
 $btnTreat = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnTreat.Text = '진료 목록 열기'; $btnTreat.Visible = $false
-$btnDiag = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnDiag.Text = '진단 정보 저장'; $btnDiag.Visible = $false
+$btnDiag = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnDiag.Text = '문제 보고…'; $btnDiag.Visible = $false
 # body: timetable across the full width; bottom: one-line detail bar. The status line below it belongs to the tab page (all three screens).
 $avW = if ($cw -lt (Px 1100)) { Px 180 } else { Px 200 }   # list of free gaps (core\AvailList.ps1) on the right of the timetable
 $tt.Host.Bounds = New-Object System.Drawing.Rectangle((Px 12), (Px 53), ($cw - (Px 24) - $avW - (Px 8)), ($ch - (Px 83))); $tt.Host.Anchor = 'Top, Bottom, Left, Right'
@@ -296,11 +296,11 @@ function Start-EmrRun {
             return
         }
         if ($stage -eq 'screen') {
-            Set-Status ("※ EMR 예약 화면의 진료의 선택을 맞추지 못했습니다. EMR 외래예약리스트 화면이 열려 있는지 확인하고 다시 조회하세요." + "`r`n→ 계속 실패하면 [진단 정보 저장]으로 만든 파일을 개발자에게 보내 주세요.")
+            Set-Status ("※ EMR 예약 화면의 진료의 선택을 맞추지 못했습니다. EMR 외래예약리스트 화면이 열려 있는지 확인하고 다시 조회하세요." + "`r`n→ 계속 실패하면 [설정 ▾] → 문제 보고에서 만든 파일을 개발자에게 보내 주세요.")
             return
         }
         $why = if ($stage) { $_.Exception.Message } else { '예상하지 못한 오류' }
-        Set-Status ("자동 조회 실패: " + $why + "`r`n→ 계속 실패하면 [진단 정보 저장]으로 만든 파일을 개발자에게 보내 주세요.")
+        Set-Status ("자동 조회 실패: " + $why + "`r`n→ 계속 실패하면 [설정 ▾] → 문제 보고에서 만든 파일을 개발자에게 보내 주세요.")
     } finally {
         Exit-EmrLock; if ($caseSync) { $caseSync.Yield = $false }   # case reading resumes and sets its own tab/doctor/date again
         Set-CaseButtonsEnabled $true
@@ -389,7 +389,21 @@ function Save-Diagnostics {
     Remove-Item $dir -Recurse -Force
     $zip
 }
-$onDiag = { try { $z = Save-Diagnostics; Set-Status "진단 정보를 바탕화면에 저장했습니다: $(Split-Path $z -Leaf) (환자 정보·케이스 데이터 없음)" } catch { Set-Status "진단 정보 저장 실패: $($_.Exception.Message)" } }
+$onDiag = {
+    $logF = Join-Path $logDir 'nextchair.log'
+    $tail = if (Test-Path $logF) { @(Get-Content $logF -Tail 400 -Encoding UTF8) } else { @() }
+    $last = @(Get-LastProblemLines $tail 3)
+    $os = [Environment]::OSVersion.VersionString
+    $prev = "[진단 파일에 들어가는 것]`r`n- info.txt: 버전, Windows·화면 정보, EMR 창 구조(창 이름만)`r`n- nextchair.log: 마지막 400줄 (조회 단계와 오류 기록)`r`n- settings.json: 설정 값 (내 이름과 비밀번호는 가림)`r`n`r`n[최근 오류]`r`n" + $(if ($last.Count) { $last -join "`r`n" } else { '(최근 오류 기록 없음)' }) + "`r`n`r`n[로그 마지막 줄들]`r`n" + (@($tail | Select-Object -Last 15) -join "`r`n")
+    $lastSafe = @(@(ConvertTo-ReportItems $tail 3) | ForEach-Object { Format-ReportItemLine $_ })   # messenger summary: items only, never the raw log line
+    $sum = { param($zipName) Format-ProblemSummary $script:AppVersion $os (Get-Date) $lastSafe $zipName }.GetNewClosure()
+    $sendJson = ''; $sendBlock = $null
+    if (Test-ReportEndpoint $script:ReportEndpoint) {
+        $sendJson = New-ErrorReportJson $script:AppVersion $os (Get-Date) @(ConvertTo-ReportItems $tail 5)
+        $ep = $script:ReportEndpoint; $sendBlock = { param($j) Send-ErrorReport $ep $j }.GetNewClosure()
+    }
+    Show-ProblemReportDialog $form $prev $sum { Save-Diagnostics } { param($z) if ($z -and (Test-Path $z)) { Start-Process explorer.exe "/select,`"$z`"" } else { Start-Process explorer.exe ([Environment]::GetFolderPath('Desktop')) } } $sendJson $sendBlock
+}
 $btnDiag.Add_Click($onDiag)
 # next 5 weekdays after the range on screen, same doctor and conditions
 $onNext = {
