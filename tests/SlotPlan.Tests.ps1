@@ -26,9 +26,6 @@ T 'range-text-month' (Format-SlotReadRange ([datetime]'2027-01-28') $c) '2027-01
 T 'range-text-year'  (Format-SlotReadRange ([datetime]'2026-12-29') $c) '2026-12-29(화) ~ 2027-01-04(월)'
 T 'summary' (Format-SlotSummary '가상B' 'Prep & Impression' 90 ([datetime]'2027-03-08') $c) '가상B 선생님 · Prep & Impression 90분 · 2027-03-08(월) ~ 03-12(금)'
 T 'summary-custom' (Format-SlotSummary '가상B' '' 45 ([datetime]'2027-03-08') $c) '가상B 선생님 · 45분 · 2027-03-08(월) ~ 03-12(금)'
-# Task 8 (F6): an Excel lookup names the file, not a doctor; a narrow label gets the short range, then a shortened doctor name
-$x = Format-SlotSummary '가상B' 'Prep' 90 ([datetime]'2027-03-08') $c -Source '가상.xlsx'
-T 'excel-summary-no-doctor' @($x.StartsWith('엑셀 파일: 가상.xlsx'), $x.Contains('가상B'), $x.Contains('선생님')) @($true, $false, $false)
 T 'summary-short-range' (Format-SlotSummary '가상B' 'Prep' 90 ([datetime]'2027-03-08') $c -MaxChars 40) '가상B 선생님 · Prep 90분 · 03/08(월)~03/12(금)'
 T 'summary-wide-unchanged' (Format-SlotSummary '가상B' 'Prep' 90 ([datetime]'2027-03-08') $c -MaxChars 80) '가상B 선생님 · Prep 90분 · 2027-03-08(월) ~ 03-12(금)'
 $y = Format-SlotSummary '가상가상가상가상가상' 'Prep' 90 ([datetime]'2027-03-08') $c -MaxChars 44

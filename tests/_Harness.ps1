@@ -187,7 +187,7 @@ function New-TestRoot([switch]$UserConfig) {
 
     # 사용자 설정 파일 흉내: default에서 복사 (실제 사용자 파일은 절대 쓰지 않음)
     if ($UserConfig) {
-        foreach ($n in @('settings', 'doctors', 'columns', 'update')) {
+        foreach ($n in @('settings', 'doctors', 'update')) {
             $d = Join-Path $destCfg ($n + '.default.json')
             if (Test-Path $d) { Copy-Item -Path $d -Destination (Join-Path $destCfg ($n + '.json')) -Force | Out-Null }
         }

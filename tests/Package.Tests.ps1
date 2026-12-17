@@ -16,7 +16,7 @@ try {
     T 'pkg-top-folder' @(@(@($body + $full + $tools) | Where-Object { $_ -notmatch '^nextchair/' }).Count) @(0)
     $priv = '(^|/)(data|backup|docs|tests)/|\.tsv$|credential\.dat$|login_refused\.flag$|(^|/)config/(settings|doctors|columns|update)\.json$'
     T 'pkg-no-private' @(@(@($body + $full + $tools) | Where-Object { $_ -match $priv }).Count) @(0)
-    T 'pkg-defaults-present' @(@($body | Where-Object { $_ -match 'config/(settings|doctors|columns|update)\.default\.json$' }).Count) @(4)
+    T 'pkg-defaults-present' @(@($body | Where-Object { $_ -match 'config/(settings|doctors|update).default.json$' }).Count) @(3)
     T 'pkg-body-has-app' @(($body -contains 'nextchair/ui/App.ps1'), ($body -contains 'nextchair/NextChair.cmd'), ($body -contains 'nextchair/tools/Update-Apply.ps1'), ($body -contains 'nextchair/tools/cua-driver/VERSION')) @($true, $true, $true, $true)
     T 'pkg-body-no-cua-exe' @(@($body | Where-Object { $_ -match 'cua-driver/.*\.(exe|dll|node)$' }).Count) @(0)
     T 'pkg-full-has-cua-exe' @(($full -contains 'nextchair/tools/cua-driver/cua-driver.exe')) @($true)

@@ -75,7 +75,6 @@ T 'testroot-has-defaults' @(
     (Test-Path (Join-Path $r 'tools\Add-Bom.ps1')),
     (Test-Path (Join-Path $r 'tools\cua-driver') -PathType Container),
     (Test-Path (Join-Path $r 'config\settings.default.json')),
-    (Test-Path (Join-Path $r 'config\columns.default.json')),
     (Test-Path (Join-Path $r 'config\holidays.json')),
     (Test-Path (Join-Path $r 'config\treatments.json')),
     (Test-Path (Join-Path $r 'NextChair.cmd')),
@@ -89,7 +88,7 @@ T 'testroot-has-defaults' @(
     ($l1 -ne $l2)
 ) @(
     $true, $true, $true,
-    $true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $true,
+    $true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $true,
     $false, $false, $false, $false,
     $true, $true, $true
 )

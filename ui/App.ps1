@@ -1,8 +1,7 @@
 ﻿# App.ps1 - WinForms front end. Run via run.cmd (needs -STA).
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'ui\AppInfo.ps1')
-. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ExcelParser.ps1')
-. (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1'); . (Join-Path $root 'io\OcrCheck.ps1'); . (Join-Path $root 'io\Update.ps1'); . (Join-Path $root 'ui\UpdateView.ps1'); . (Join-Path $root 'ui\Format.ps1')
+. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'). (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1'); . (Join-Path $root 'io\OcrCheck.ps1'); . (Join-Path $root 'io\Update.ps1'); . (Join-Path $root 'ui\UpdateView.ps1'); . (Join-Path $root 'ui\Format.ps1')
 foreach ($f in 'ui\ResidentDialog.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\EmrDateTyped.ps1', 'io\AgentCursor.ps1', 'io\CaseFlow.ps1', 'io\CaseWorker.ps1', 'ui\CaseTallyView.ps1') { . (Join-Path $root $f) }   # case tally tab
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -10,7 +9,6 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Initialize-UserConfig $root   # missing user files come from *.default.json; a leftover personal name is removed from columns.json
 [void](ConvertTo-ResidentListV2 $root)   # one-time: old doctors.json + caseTally.residents become one list (backed up first)
 $cfg = Import-SlotConfig $root
-$map = Set-ColumnMapOwner (Import-ColumnMap $root) (Get-ExcelOwnerName $cfg)
 $logDir = Join-Path $root 'logs'; New-Item -ItemType Directory -Force $logDir | Out-Null
 function Write-Log([string]$m) { Add-Content (Join-Path $logDir 'nextchair.log') ("{0:s} {1}" -f (Get-Date), $m) -Encoding UTF8 }   # steps/counts only, never patient data
 function Clear-Temp {   # only files this app created (rsv_*); never the project root or the watch folder
@@ -69,7 +67,6 @@ $btnSet.Text = '설정 ▾'; Set-FlatBtn $btnSet $cWhite $cInk2 $cLine; $pageSlo
 $pb = New-Object TtProgressLine; [void](Add-Ctl $pb 0 (Px 44) $cw (Px 3) 'Top, Left, Right'); $pb.Minimum = 0; $pb.Maximum = [math]::Max(1, $cfg.Workdays * 2)
 $topBar = Add-Ctl (New-Object System.Windows.Forms.Panel) 0 0 $cw (Px 44) 'Top, Left, Right'; $topBar.BackColor = $cWhite; $topBar.SendToBack()
 # actions behind [설정 ▾]: hidden buttons keep the enabled state Start-EmrRun switches
-$btnFile = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnFile.Text = '엑셀 파일 조회'; $btnFile.Visible = $false
 $btnCopy = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnCopy.Text = '결과 복사'; $btnCopy.Visible = $false
 $btnNext = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnNext.Text = '다음 5일 보기'; $btnNext.Visible = $false
 $btnLogin = Add-Ctl (New-Object System.Windows.Forms.Button) 0 0 10 10; $btnLogin.Text = 'EMR 로그인 정보'; $btnLogin.Visible = $false
@@ -106,7 +103,7 @@ function Show-DoctorNameDialog {
     $p = Join-Path $root 'config\settings.json'
     $s = Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json; $s.emr.doctorName = $name
     [IO.File]::WriteAllText($p, ($s | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
-    $cfg.DoctorName = $name; $map = Set-ColumnMapOwner $map $name; $form.Text = (Get-AppTitle $name)
+    $cfg.DoctorName = $name; $form.Text = (Get-AppTitle $name)
     $true
 }
 $onDoc = { $oldOwner = $cfg.DoctorName; if (Show-DoctorNameDialog) {
@@ -162,10 +159,10 @@ function Set-Status([string]$t) {
 }
 function Get-SelectedMinutes { [int]$script:SlotUi.NumMin.Value }
 # One line on screen 3: whose timetable, which treatment and length, which dates. Doctor names only, no patient data.
-function Update-SlotSummary([string]$Doctor = $script:PickedDoctor, $Start = $script:SlotStart, [string]$Source = '') {
+function Update-SlotSummary([string]$Doctor = $script:PickedDoctor, $Start = $script:SlotStart) {
     $who = if ($Doctor) { $Doctor } else { '(의사 미선택)' }
     $maxCh = [int]([math]::Floor($lblSummary.Width / (Px 13)))   # bold 10pt Korean text is about 13 px per character
-    $lblSummary.Text = Format-SlotSummary $who (Get-SlotTreatmentName) (Get-SelectedMinutes) ([datetime]$Start) $cfg $Source $maxCh
+    $lblSummary.Text = Format-SlotSummary $who (Get-SlotTreatmentName) (Get-SelectedMinutes) ([datetime]$Start) $cfg $maxCh
     $tipStatus.SetToolTip($lblSummary, $lblSummary.Text)
 }
 
@@ -193,66 +190,35 @@ function Update-ResultView {
         if ($left.Count) { $pending = "`r`n... 읽는 중: " + (($left | ForEach-Object { $_.Date.ToString('MM-dd') }) -join ', ') }
     }
     $when = if ($L.At) { "   (조회 시각 $($L.At.ToString('MM-dd HH:mm')), 이후 바뀐 예약은 반영 안 됨)" } else { '' }
-    $head = if ($L.Source) { "엑셀 파일: " + $L.Source } else { "의사: " + $L.Doctor }
+    $head = "의사: " + $L.Doctor
     $out.Text = ($head + $when + "`r`n") + (Format-SlotResult $slots $min $L.Notes @($L.Blocks)) + $pending
-    Update-SlotSummary $L.Doctor $L.Start $L.Source
+    Update-SlotSummary $L.Doctor $L.Start
     Update-Timetable (Get-SelectedMinutes) $cmbHalf.SelectedIndex
     Update-AvailList @($script:ViewSlots) $min $cmbHalf.SelectedIndex $script:ViewPending $cfg (Get-Date)
 }
 $cmbHalf.Add_SelectedIndexChanged({ Update-ResultView })
-function Show-FromFiles([string[]]$paths, [bool]$fromEmr = $false, [int]$emptyDays = 0) {
-    $blocks = @(); $skipped = 0; $est = 0; $hour = $false; $minD = $null; $maxD = $null
-    foreach ($p in $paths) {
-        $r = Read-ScheduleFile $p $map $script:SlotStart.Date
-        if ($r.Error) { $out.Text = ''; Set-Status $(if ($r.Error -eq '처음 설정에서 내 이름을 입력하세요.') { $r.Error } else { "엑셀을 해석하지 못해 결과를 표시하지 않습니다. 열 이름 설정(columns.json)을 확인하세요." }); Write-Log "parse-error"; return }
-        $blocks += @($r.Blocks); $skipped += $r.Skipped; $est += $r.Estimated
-        if ($r.Mode -eq 'hourblock') { $hour = $true }
-        if ($r.MinDate -and (-not $minD -or $r.MinDate -lt $minD)) { $minD = $r.MinDate }
-        if ($r.MaxDate -and (-not $maxD -or $r.MaxDate -gt $maxD)) { $maxD = $r.MaxDate }
-    }
-    $src = @($paths | ForEach-Object { Split-Path $_ -Leaf }); $srcText = if ($src.Count -gt 1) { "$($src[0]) 외 $($src.Count - 1)개" } else { "$($src[0])" }
-    Show-Blocks $blocks $skipped $est $hour $minD $maxD $fromEmr $emptyDays -Source $(if ($fromEmr) { '' } else { $srcText })
-}
 # $RangeStart: the start date the data was read for (an EMR run passes its own; screen 2 may differ by then)
-function Show-Blocks($blocks, [int]$skipped, [int]$est, [bool]$hour, $minD, $maxD, [bool]$fromEmr, [int]$emptyDays, $notes = @{}, [int]$unknownHalves = 0, $RangeStart = $null, [string]$Source = '') {
+function Show-Blocks($blocks, [int]$emptyDays, $notes = @{}, [int]$unknownHalves = 0, $RangeStart = $null) {
     $rs = if ($RangeStart) { ([datetime]$RangeStart).Date } else { $script:SlotStart.Date }
     $rangeEnd = Get-RangeEnd $rs $cfg
     if (-not $script:Last -or $script:Last.Start -ne $rs) { Reset-TtState }
-    $script:Last = [pscustomobject]@{ Start = $rs; End = $rangeEnd; Blocks = @($blocks); Notes = $notes; Done = $null; At = $(if ($fromEmr) { Get-Date } else { $null }); Doctor = $script:PickedDoctor; Source = $Source }
+    $script:Last = [pscustomobject]@{ Start = $rs; End = $rangeEnd; Blocks = @($blocks); Notes = $notes; Done = $null; At = (Get-Date); Doctor = $script:PickedDoctor }
     Update-ResultView
-    $warn = if ($skipped -gt 0) { " / 해석 못 한 행 $skipped`개 제외" } else { '' }
-    $estT = if ($est -gt 0) { " / 종료시각이 없어 30분으로 가정 $est`건" } else { '' }
-    $cover = ''
-    if (-not $fromEmr) {
-        if (-not $minD) { $cover = "`r`n※ 주의: 파일에서 일정이 한 건도 읽히지 않았습니다. 모든 시간이 비어 보입니다." }
-        elseif ($minD -gt $rs.AddDays(1) -or $maxD -lt $rangeEnd.AddDays(-2)) { $cover = "`r`n※ 주의: 파일의 일정 날짜($($minD.ToString('MM/dd')) ~ $($maxD.ToString('MM/dd')))가 조회 기간과 맞지 않을 수 있습니다. 다른 기간 파일이면 빈 시간이 실제보다 많게 나옵니다." }
-    }
-    $mode = if ($hour) { "`r`n※ 이 엑셀에는 예약 시작 분이 없어, 예약이 있는 시간대는 한 시간 전체를 찬 것으로 계산했습니다(실제보다 빈 시간이 적게 보일 수 있음)." } else { '' }
     $emptyT = if ($emptyDays -gt 0) { " / 예약이 없는 날 $emptyDays`일" } else { '' }
     $unkT = if ($unknownHalves -gt 0) { " / 판독 불가 $unknownHalves" + "반나절 제외" } else { '' }
-    Set-Status "조회 완료: 일정 $(@($blocks).Count)건 반영$warn$estT$emptyT$unkT$mode$cover"
-    Write-Log "ok blocks=$(@($blocks).Count) skipped=$skipped empty=$emptyDays"
+    Set-Status "조회 완료: 일정 $(@($blocks).Count)건 반영$emptyT$unkT"
+    Write-Log "ok blocks=$(@($blocks).Count) empty=$emptyDays"
 }
-function Show-FromFile([string]$path) { Show-FromFiles @($path) }
-
-$onFile = {
-    $script:Last = $null
-    $dlg = New-Object System.Windows.Forms.OpenFileDialog
-    $dlg.Filter = '엑셀/표 파일|*.xls;*.xlsx;*.csv;*.txt;*.htm;*.html|모든 파일|*.*'
-    if ($cfg.WatchFolder -and (Test-Path $cfg.WatchFolder)) { $dlg.InitialDirectory = $cfg.WatchFolder }
-    if ($dlg.ShowDialog() -eq 'OK') { try { Show-SlotPage 'result'; Show-FromFile $dlg.FileName } catch { Set-Status '파일을 읽지 못했습니다.'; Write-Log "file-error $($_.Exception.GetType().Name)" } }
-}
-$btnFile.Add_Click($onFile)
 
 # One EMR run for the picked doctor and the dates chosen on screen 2. Days appear in the result as soon as they are read.
 # A run that stops before reading leaves the table as it was: the summary line must name the doctor and dates of that table, not the new choice.
-function Restore-SlotSummaryToLast { if ($script:Last) { Update-SlotSummary $script:Last.Doctor $script:Last.Start $script:Last.Source } }
+function Restore-SlotSummaryToLast { if ($script:Last) { Update-SlotSummary $script:Last.Doctor $script:Last.Start } }
 function Start-EmrRun {
     if (-not (Assert-KoreanOcr)) { Restore-SlotSummaryToLast; Set-Status '※ 한국어 OCR이 없어 조회하지 않았습니다. 안내를 따라 설치한 뒤 다시 시도하세요.'; return }
     if (-not $cfg.DoctorName) { if (Show-FirstRunDialog $root $cfg) { Update-SlotOwnerUi } else { Restore-SlotSummaryToLast; Set-Status '※ 내 이름(PC 주인)을 먼저 설정하세요. [설정 ▾] → 내 이름(PC 주인) 설정'; return } }
     if (-not $script:PickedDoctor) { Show-SlotPage 'pick'; Set-Status '볼 의사를 먼저 고르세요.'; return }
     # inputs off first: the lock wait below pumps messages, so nothing may start a second run or change the doctor or dates meanwhile
-    $btnBackCond.Enabled = $false; $btnBackPick.Enabled = $false; $btnFile.Enabled = $false; $btnNext.Enabled = $false; $btnCancel.Enabled = $true; $global:SlotCancel = $false; $pb.Value = 0
+    $btnBackCond.Enabled = $false; $btnBackPick.Enabled = $false; $btnNext.Enabled = $false; $btnCancel.Enabled = $true; $global:SlotCancel = $false; $pb.Value = 0
     $btnDoc.Enabled = $false; $btnLogin.Enabled = $false   # the owner name and login must not change while reading
     $runDoctor = $script:PickedDoctor
     $mm = Get-EmrUserMismatch $cfg.DoctorName (Get-EmrWindowTitles $cfg)   # warn only; nothing is typed into an EMR that is already signed in
@@ -277,7 +243,7 @@ function Start-EmrRun {
         $onDay = { param($d, $b, $note) $k = $d.ToString('yyyy-MM-dd'); $script:Last.Blocks += @($b); if ($note) { $script:Last.Notes[$k] = $note }; $script:Last.Done[$k] = $true; Update-ResultView; [System.Windows.Forms.Application]::DoEvents() }
         $log = { param($s) if ($global:SlotCancel) { throw (New-EmrError 'cancel' 'cancelled') }; if ($s -match '^(sched|day) ' -and $pb.Value -lt $pb.Maximum) { $pb.Value++ }; Set-Status (Get-StepText $s); if ($s -like 'login: *직접*') { [void][System.Windows.Forms.MessageBox]::Show($form, 'EMR 로그인 창에서 직접 로그인해 주세요.' + [Environment]::NewLine + '로그인이 끝나면 확인을 누르세요. 프로그램이 이어서 조회합니다.', 'EMR 로그인') }; Write-Log ("step {0} t={1}s" -f ($s -replace ':.*', ''), [int]$sw.Elapsed.TotalSeconds) }
         $r = Invoke-EmrFlow (New-SlotRunCfg $cfg $script:PickedDoctor) $start $end $skip $log $onDay   # login stays the PC owner (R8)
-        Show-Blocks @($r.Blocks) 0 0 $false $null $null $true $r.EmptyDays $r.Notes $r.Unknown -RangeStart $start
+        Show-Blocks @($r.Blocks) $r.EmptyDays $r.Notes $r.Unknown -RangeStart $start
         if ($r.CachedSessions -gt 0) { Set-Status ($status.Text + " / 과별 스케줄 $($r.CachedSessions)일은 최근 조회분 재사용") }
         if ($mm) { Set-Status ($tipStatus.GetToolTip($status) + "`r`n※ " + $mm) }
         Write-Log ("run-ok t={0}s cached={1} textcols rows={2} unread={3}" -f [int]$sw.Elapsed.TotalSeconds, $r.CachedSessions, [int]$r.TextRows, [int]$r.TextUnread)
@@ -304,7 +270,7 @@ function Start-EmrRun {
     } finally {
         Exit-EmrLock; if ($caseSync) { $caseSync.Yield = $false }   # case reading resumes and sets its own tab/doctor/date again
         Set-CaseButtonsEnabled $true
-        Clear-Temp; $btnDoc.Enabled = $true; $btnLogin.Enabled = $true; $btnFile.Enabled = $true; $btnNext.Enabled = $true; $btnCancel.Enabled = $false; $pb.Value = 0
+        Clear-Temp; $btnDoc.Enabled = $true; $btnLogin.Enabled = $true; $btnNext.Enabled = $true; $btnCancel.Enabled = $false; $pb.Value = 0
         $btnBackPick.Enabled = $true; $btnBackCond.Enabled = $true
     }
 }
@@ -462,7 +428,7 @@ $onUpdateCheck = { Start-UpdateCheck $true }
 # [설정 ▾] menu: the same actions as the hidden buttons, enabled the same way (usable on all three screens)
 $mnuSet = New-Object System.Windows.Forms.ContextMenuStrip; $mnuSet.Font = New-Object System.Drawing.Font('Malgun Gothic', 10)
 $mnuMap = @()
-foreach ($e in @(@($btnFile, $onFile), @($btnCopy, $onCopy), @($btnNext, $onNext), $null, @($btnLogin, $onLogin), @($btnDoc, $onDoc), @($btnTreat, $onTreat), @($btnDiag, $onDiag), $null, @([pscustomobject]@{ Text = '업데이트 확인'; Enabled = $true }, $onUpdateCheck))) {
+foreach ($e in @(@($btnCopy, $onCopy), @($btnNext, $onNext), $null, @($btnLogin, $onLogin), @($btnDoc, $onDoc), @($btnTreat, $onTreat), @($btnDiag, $onDiag), $null, @([pscustomobject]@{ Text = '업데이트 확인'; Enabled = $true }, $onUpdateCheck))) {
     if ($null -eq $e) { [void]$mnuSet.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)); continue }
     $mi = New-Object System.Windows.Forms.ToolStripMenuItem($e[0].Text); $mi.Add_Click($e[1]); [void]$mnuSet.Items.Add($mi); $mnuMap += , @($mi, $e[0])
 }

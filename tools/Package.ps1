@@ -24,7 +24,7 @@ foreach ($f in 'credential.dat', 'login_refused.flag', 'settings.json', 'doctors
 Remove-Item (Join-Path $stage 'config\backup') -Recurse -Force -ErrorAction SilentlyContinue
 foreach ($f in 'Package.ps1', 'Release.ps1', 'Test-PublicSafe.ps1', 'Show-TimetableDemo.ps1', 'Add-Bom.ps1') { Remove-Item (Join-Path $stage "tools\$f") -Force -ErrorAction SilentlyContinue }   # developer only
 foreach ($d in 'logs', 'temp') { [void](New-Item -ItemType Directory -Path (Join-Path $stage $d) -Force) }
-foreach ($need in 'settings.default.json', 'doctors.default.json', 'columns.default.json', 'update.default.json') { if (-not (Test-Path (Join-Path $stage "config\$need"))) { throw "missing config\$need" } }
+foreach ($need in 'settings.default.json', 'doctors.default.json', 'update.default.json') { if (-not (Test-Path (Join-Path $stage "config\$need"))) { throw "missing config\$need" } }
 
 function New-Zip([string]$StageDir, [string]$ZipPath) {   # StageDir contains the folder 'nextchair'
     [IO.Compression.ZipFile]::CreateFromDirectory($StageDir, $ZipPath, [IO.Compression.CompressionLevel]::Optimal, $false)

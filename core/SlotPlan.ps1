@@ -52,17 +52,17 @@ function Format-SlotReadRangeShort([datetime]$Start, $Cfg) {
     '{0}({1})~{2}({3})' -f $s0.ToString('MM\/dd'), (Get-SlotDayName $s0), $e0.ToString('MM\/dd'), (Get-SlotDayName $e0)
 }
 
-# $Source: the Excel file name(s) of a file lookup (then no doctor is named). $MaxChars > 0: when the full line is longer, the short date range is used,
+# $MaxChars > 0: when the full line is longer, the short date range is used,
 # and if it is still too long the doctor name is cut with '…'.
-function Format-SlotSummary([string]$Doctor, [string]$Treatment, [int]$Minutes, [datetime]$Start, $Cfg, [string]$Source = '', [int]$MaxChars = 0) {
-    $who = if ($Source) { "엑셀 파일: $Source" } else { "$Doctor 선생님" }
+function Format-SlotSummary([string]$Doctor, [string]$Treatment, [int]$Minutes, [datetime]$Start, $Cfg, [int]$MaxChars = 0) {
+    $who = "$Doctor 선생님"
     $mid = if ([string]::IsNullOrWhiteSpace($Treatment)) { "${Minutes}분" } else { "$($Treatment.Trim()) ${Minutes}분" }
     $full = (@($who, $mid, (Format-SlotReadRange $Start $Cfg)) -join ' · ')
     if ($MaxChars -le 0 -or $full.Length -le $MaxChars) { return $full }
     $tail = ' · ' + $mid + ' · ' + (Format-SlotReadRangeShort $Start $Cfg)
     $short = $who + $tail
     if ($short.Length -le $MaxChars) { return $short }
-    if ($Source) { $suffix = ''; $name = $Source; $pre = '엑셀 파일: ' } else { $suffix = ' 선생님'; $name = $Doctor; $pre = '' }
+    $suffix = ' 선생님'; $name = $Doctor; $pre = ''
     $room = $MaxChars - ($pre + $suffix + $tail).Length
     if ($room -lt 2) { $room = 2 }
     if ($name.Length -gt $room) { $name = $name.Substring(0, $room - 1) + '…' }

@@ -1,7 +1,7 @@
 ﻿# Integration: tree parsing, file -> slots -> text, and headless UI construction (form is never shown).
 . (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 $ErrorActionPreference = 'Stop'
-. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ExcelParser.ps1')
+. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1')
 . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'ui\Format.ps1')
 # tree parser (sample copied from a real driver reading, names only)
 $md = @'
@@ -16,17 +16,14 @@ T 'find search' (Find-CuaElement $els '조회' 'Button').Index 0
 T 'find excel' (Find-CuaElement $els '엑셀' 'Button').Id 'btnExcel'
 # file -> text
 $realLog = Join-Path $script:HarnessRepoRoot 'logs\nextchair.log';$realLogBefore = if (Test-Path $realLog) { (Get-Item $realLog).Length } else { -1 }
-$cfg = Import-SlotConfig $root; $map = Import-ColumnMap $root
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('slotint_' + [guid]::NewGuid().ToString('N') + '.csv')
-[IO.File]::WriteAllText($tmp, "예약일,예약시간,성명`n2027-01-04,09:00~12:30,DUMMY`n2027-01-04,13:30~15:30,DUMMY`n2027-01-05,10:00~11:00,DUMMY", (New-Object Text.UTF8Encoding($true)))
-try {
-    $res = Read-ScheduleFile $tmp $map
-    $slots = @(Find-Slots ([datetime]'2027-01-04') 7 ([timespan]::FromMinutes(60)) $res.Blocks $cfg)
-    $txt = Format-SlotResult $slots 60
-    T 'mon line' ([bool]($txt -match '2027-01-04 \(월\)\s+15:30, 16:30')) $true
-    T 'tue line' ([bool]($txt -match '2027-01-05 \(화\)\s+09:00, 11:00, 13:30')) $true
-    T 'weekend' ([bool]($txt -match '2027-01-09 \(토\)\s+- 주말')) $true
-} finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+$cfg = Import-SlotConfig $root
+# blocks -> slots -> text (the blocks an EMR run would give)
+$blocks = @((New-Busy ([datetime]'2027-01-04 09:00') ([datetime]'2027-01-04 12:30') 'appt'), (New-Busy ([datetime]'2027-01-04 13:30') ([datetime]'2027-01-04 15:30') 'appt'), (New-Busy ([datetime]'2027-01-05 10:00') ([datetime]'2027-01-05 11:00') 'appt'))
+$slots = @(Find-Slots ([datetime]'2027-01-04') 7 ([timespan]::FromMinutes(60)) $blocks $cfg)
+$txt = Format-SlotResult $slots 60
+T 'mon line' ([bool]($txt -match '2027-01-04 \(월\)\s+15:30, 16:30')) $true
+T 'tue line' ([bool]($txt -match '2027-01-05 \(화\)\s+09:00, 11:00, 13:30')) $true
+T 'weekend' ([bool]($txt -match '2027-01-09 \(토\)\s+- 주말')) $true
 # screens 1 and 2 on their own (ui\SlotFlow.ps1 on a bare tab page)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 . (Join-Path $root 'core\SlotPlan.ps1'); . (Join-Path $root 'ui\SlotFlow.ps1')
@@ -70,7 +67,7 @@ T 'ui-case-toggle' ($null -ne $script:CaseView.Toggle) $true
 T 'ui size' @($form.Width, $form.Height, $form.MinimumSize.Width, $form.MinimumSize.Height) @(1180, 780, 1000, 680)
 T 'ui no calendar' ($null -eq (Get-Command Update-Calendar -ErrorAction SilentlyContinue)) $true
 T 'ui host anchor' ($tt.Host.Anchor.ToString()) 'Top, Bottom, Left, Right'
-T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '엑셀 파일 조회,결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,문제 보고…,업데이트 확인'
+T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,문제 보고…,업데이트 확인'
 function Get-OwnVisible($c) { [System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($c, @(2)) }
 $btnBackCond.Enabled = $false; $sw1 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick)); $btnBackCond.Enabled = $true; $sw2 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick))
 T 'ui-back-cancel-swap' @($sw1 + $sw2) @($true, $false, $false, $false, $true, $true)
@@ -79,12 +76,12 @@ T 'ui-full-width' @(($tt.Host.Width -ge $script:SlotUi.Result.ClientSize.Width -
 Set-Status "a`r`nb"; T 'ui-status-oneline' $status.Text 'a  b'
 $script:SlotStart = [datetime]'2027-01-04'
 $bz = @((New-Busy ([datetime]'2027-01-04 09:00') ([datetime]'2027-01-04 09:30') 'appt' -Name 'ZZ테스트' -PtNo '99887766' -Plan '긴치료계획' -Memo '메모'), (New-Busy ([datetime]'2027-01-05 13:30') ([datetime]'2027-01-05 18:00') 'session' -Label '오후 신환'))
-Show-Blocks $bz 0 0 $false $null $null $true 0 @{ '2027-01-05' = '오후 신환 제외' } 0
+Show-Blocks $bz 0 @{ '2027-01-05' = '오후 신환 제외' } 0
 T 'ui appt drawn' @($script:TtItems | Where-Object Kind -eq 'appt').Count 1
 if ($script:TtS -eq 1) { T 'ui-fits-day' ([math]::Ceiling($script:TtLayout.CanvasH) -le $tt.Host.Height) $true }
 T 'ui copy text has appt' @([bool]($out.Text -match '예약: 09:00 ZZ테스트\(99887766\) 긴치료계획'), [bool]($out.Text -notmatch '메모')) @($true, $true)   # D5-ㄷ (2026-12-16): the copy text now carries name and number; the old 'copy text clean' check was reversed
 $script:PickedDoctor = '가상B'; $script:SlotUi.NumMin.Value = 60
-Show-Blocks $bz 0 0 $false $null $null $true 0 @{} 0 -RangeStart ([datetime]'2027-01-04')
+Show-Blocks $bz 0 @{} 0 -RangeStart ([datetime]'2027-01-04')
 T 'ui-copy-doctor' ([bool]($out.Text -match '^의사: 가상B')) $true
 T 'ui-summary' ([bool]($lblSummary.Text -match '^가상B 선생님 · ')) $true
 T 'ui-last-doctor' $script:Last.Doctor '가상B'
@@ -123,7 +120,7 @@ $paths = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.Comma
 T 'casestore-path-only' ($paths -join ',') 'Get-CaseStorePath'
 T 'closed clears last' ([bool]((Get-Content (Join-Path $root 'ui\App.ps1') -Raw -Encoding UTF8) -match 'Add_FormClosed\(\{[^}]*\$script:Last = \$null')) $true
 $script:SlotStart = [datetime]'2027-02-01'
-Show-Blocks $bz 0 0 $false $null $null $true 0 @{} 0 -RangeStart ([datetime]'2027-01-04')
+Show-Blocks $bz 0 @{} 0 -RangeStart ([datetime]'2027-01-04')
 T 'run range not from picker' $script:Last.Start ([datetime]'2027-01-04')
 $appSrc = Get-Content (Join-Path $root 'ui\App.ps1') -Raw -Encoding UTF8
 T 'ui-run-takes-lock' ([bool]($appSrc -match 'Enter-EmrLock') -and [bool]($appSrc -match 'Exit-EmrLock')) $true

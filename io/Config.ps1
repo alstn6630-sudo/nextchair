@@ -220,25 +220,11 @@ function Save-OwnerSetup([string]$Root, [string]$Name, [string]$Dept) {
     [IO.File]::WriteAllText($p, $json, (New-Object Text.UTF8Encoding $true))
 }
 
-# Creates any missing user config file from its *.default.json and removes a leftover personal name from columns.json
-# (the owner name now lives only in settings.json emr.doctorName). The old columns.json is kept in config\backup.
+# Creates any missing user config file from its *.default.json. (columns.json was for the removed Excel lookup; an old one is left alone and never read.)
 function Initialize-UserConfig([string]$Root) {
     $cfgDir = Join-Path $Root 'config'
-    foreach ($n in 'settings', 'doctors', 'columns', 'update') {
+    foreach ($n in 'settings', 'doctors', 'update') {
         $dst = Join-Path $cfgDir "$n.json"; $src = Join-Path $cfgDir "$n.default.json"
         if (-not (Test-Path -LiteralPath $dst) -and (Test-Path -LiteralPath $src)) { Copy-Item -LiteralPath $src -Destination $dst }
     }
-    $cp = Join-Path $cfgDir 'columns.json'
-    if (Test-Path -LiteralPath $cp) {
-        try { $c = (Read-SlotTextFile $cp) | ConvertFrom-Json -ErrorAction Stop } catch { return }
-        if ($c -and $c.PSObject.Properties['doctorName']) {
-            $bk = Join-Path $cfgDir 'backup'; New-Item -ItemType Directory -Force $bk | Out-Null
-            Copy-Item -LiteralPath $cp -Destination (Join-Path $bk ('columns.{0:yyyyMMdd}.json' -f (Get-Date))) -Force
-            $c.PSObject.Properties.Remove('doctorName')
-            [IO.File]::WriteAllText($cp, ($c | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
-        }
-    }
 }
-
-# The PC owner's name (first-run setup), used to pick "my" cells in an Excel export.
-function Get-ExcelOwnerName($Cfg) { if ($Cfg -and $Cfg.PSObject.Properties['DoctorName']) { ([string]$Cfg.DoctorName).Trim() } else { '' } }
