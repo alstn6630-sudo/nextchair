@@ -45,7 +45,9 @@ T 'store-memo-null' @((Import-CaseStore $r 'ZZ의사').Rows.Count, (Import-CaseS
 # cat-memo: the plan alone is not enough, the memo decides; rules unchanged
 T 'cat-plan-alone' (Get-CaseCategory 'prep') '미분류'
 T 'cat-memo' (Get-CaseCategory 'prep' '#36 PFM') '단일프렙'
-T 'cat-memo-surgery' (Get-CaseCategory 'cr prep #36' 'implant surgery') '미분류'
+T 'cat-memo-surgery-plan-first' (Get-CaseCategory 'cr prep #36' 'implant surgery') '단일프렙'   # Q8: the plan decides; the memo only raises an unclassified row
+T 'cat-memo-raises-unclassified' (Get-CaseCategory 'prep' 'implant surgery') '미분류'
+T 'cat-cr-alone-not-crown' @((Get-CaseCategory 'CR'), (Get-CaseCategory '#36 CR'), (Get-CaseCategory 'cr' '#36 PFM')) @('미분류', '미분류', '단일프렙')
 function Row($plan, $memo, $no) { [pscustomobject]@{ Doctor = 'ZZ의사'; Date = [datetime]'2027-01-04'; Time = '09:00'; PtNo = $no; Name = 'ZZ'; Plan = $plan; Memo = $memo; ReadAt = $at; Provisional = $false } }
 # group-memo: rows of one plan group get their own category from the memo; the summary counts rows
 $g = @(Group-CaseRows @((Row 'prep' '#36 PFM' '99000001'), (Row 'prep' '' '99000002'), (Row 'cr set' '' '99000003')))

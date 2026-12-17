@@ -206,7 +206,7 @@ function Stop-CaseAuto {
 # settings.json caseTally.autoStart (UTF-8 with BOM, like the doctor name).
 function Save-CaseAutoStart([string]$Root, [bool]$On) {
     $p = Join-Path $Root 'config\settings.json'
-    $s = Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json
+    $r = Read-JsonFile $p; if (-not $r.Ok) { throw (New-SettingsBrokenError) }; $s = $r.Data
     if (-not $s.caseTally) { $s | Add-Member -NotePropertyName caseTally -NotePropertyValue ([pscustomobject]@{ startDate = '2025-03-01'; autoStart = $On; pauseSeconds = 3; todayRefreshMinutes = 60 }) -Force }
     else { $s.caseTally.autoStart = $On }
     [IO.File]::WriteAllText($p, ($s | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
@@ -269,7 +269,8 @@ function Get-CaseOwnerYear($Cfg) {
     if ($y -ge 1 -and $y -le 3) { return $y }
     $s = ConvertFrom-CaseDateText "$($Cfg.CaseTally.startDate)"   # older settings: the year whose start matches startDate
     foreach ($k in 1..3) { if ((Get-CaseYearStart $Cfg $k) -eq $s) { return $k } }
-    [math]::Max(1, [math]::Min(3, 2026 - $s.Year + 1))
+    $ay = (Get-Date).Year - $(if ((Get-Date).Month -lt 3) { 1 } else { 0 })   # academic year starts in March
+    [math]::Max(1, [math]::Min(3, $ay - $s.Year + 1))
 }
 
 # Same list as the free-slot tab (io\Config.ps1 Get-ResidentRows): year order 3 -> 2 -> 1, the owner first of their year, no '(나)'.
@@ -286,10 +287,10 @@ function Get-CaseViewStartText {
 function Update-CaseTallySettings([scriptblock]$Change) {
     $cv = $script:CaseView
     $p = Join-Path $cv.Root 'config\settings.json'
-    $s = Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json
+    $r = Read-JsonFile $p; if (-not $r.Ok) { throw (New-SettingsBrokenError) }; $s = $r.Data
     if (-not $s.caseTally) { $s | Add-Member -NotePropertyName caseTally -NotePropertyValue ([pscustomobject]@{ startDate = '2025-03-01'; autoStart = $false; pauseSeconds = 3; todayRefreshMinutes = 60 }) -Force }
     & $Change $s.caseTally
-    [IO.File]::WriteAllText($p, ($s | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
+    Write-JsonFileAtomic $p $s
     if ($cv.Cfg.CaseTally -ne $s.caseTally) { & $Change $cv.Cfg.CaseTally }
 }
 

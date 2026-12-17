@@ -187,8 +187,15 @@ function Test-CaseBridgeRange([string]$T) {
 }
 
 # 5. the first rule that matches decides; one category per appointment row
+# Plan first (Q8): the plan alone decides; the memo is only read to raise a row the plan left unclassified.
 function Get-CaseCategory([string]$Plan, [string]$Memo = '') {
-    $raw = ("$Plan $Memo").Trim()
+    $c = Get-CaseCategoryText "$Plan"
+    if ($c -eq '미분류' -and "$Memo".Trim()) { return (Get-CaseCategoryText ("$Plan $Memo")) }
+    $c
+}
+
+function Get-CaseCategoryText([string]$Text) {
+    $raw = "$Text".Trim()
     if (-not $raw -or $raw -eq $script:CaseUnread -or $raw -eq $script:CaseNoPlan) { return '미분류' }
     $t = ConvertTo-CaseClassText $raw; $k = $t -replace '\s', ''
     $R = $script:CaseRx
@@ -199,6 +206,7 @@ function Get-CaseCategory([string]$Plan, [string]$Memo = '') {
     if ($R.Post.IsMatch($t) -or $R.PostK.IsMatch($k)) { return '포스트' }
     if ($R.ImpWeak.IsMatch($t)) { return '임플란트보철' }
     if ($R.Br.IsMatch($t) -or $R.BrK.IsMatch($k) -or $R.Unit.IsMatch($t) -or (Test-CaseBridgeRange $t)) { return '브릿지' }
+    if ($t -match '^[\s#0-9,/-]*cr[\s#0-9,/-]*$') { return '미분류' }   # "CR" alone is composite resin, not a crown (Q8)
     if ($R.Crown.IsMatch($t) -or $R.CrownK.IsMatch($k)) { return '단일프렙' }
     if ($R.Inlay.IsMatch($t) -or $R.InlayK.IsMatch($k)) { return '미분류' }
     if ($R.Frame.IsMatch($t) -or $R.FrameK.IsMatch($k)) { return 'RPD' }

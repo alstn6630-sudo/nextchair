@@ -177,7 +177,7 @@ $script:SessionLabel = @{ assist = 'Assist'; newpt = '신환'; closed = '휴진�
 
 # Excluded half-day block with its label (e.g. '오전 Assist') for the timetable.
 function New-SessionBusy([datetime]$Day, [int]$Half, [string]$SessionKind, $Cfg) {
-    $w = $Cfg.Work[$Half]
+    $w = Get-WorkHalf $Cfg $Half
     New-Busy ($Day.Date + [timespan]$w[0]) ($Day.Date + [timespan]$w[1]) 'session' -Label ('{0} {1}' -f @('오전', '오후')[$Half], $script:SessionLabel[$SessionKind])
 }
 

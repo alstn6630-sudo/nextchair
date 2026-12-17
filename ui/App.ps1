@@ -174,7 +174,7 @@ function Update-ResultView {
     $nDays = ($L.End - $L.Start).Days + 1
     $slots = @(Find-Slots $L.Start $nDays ([timespan]::FromMinutes($min)) $L.Blocks $cfg)
     if ($cmbHalf.SelectedIndex -gt 0) {
-        $pmStart = [timespan]$cfg.Work[1][0]
+        $pmStart = Get-PmStart $cfg
         foreach ($s in $slots) {
             $had = @($s.Candidates).Count
             $s.Candidates = @($s.Candidates | Where-Object { if ($cmbHalf.SelectedIndex -eq 1) { $_.Start.TimeOfDay -lt $pmStart } else { $_.Start.TimeOfDay -ge $pmStart } })

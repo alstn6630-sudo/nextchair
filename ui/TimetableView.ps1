@@ -79,7 +79,7 @@ function Build-TimetableItems($Slots, $Blocks, $Done, [datetime]$Monday, [int]$H
     $byDay = @{}; foreach ($s in @($Slots)) { $byDay[$s.Date.ToString('yyyy-MM-dd')] = $s }
     $cols = @(Get-TtColumns $Monday $Cfg)
     $bodyY = $Layout.HeadH; $bodyH = $Layout.CanvasH - $Layout.HeadH
-    $pm0 = [timespan]$Cfg.Work[1][0]; $am1 = [timespan]$Cfg.Work[0][1]
+    $pm0 = (Get-PmStart $Cfg); $am1 = [timespan](Get-WorkHalf $Cfg 0)[1]
     for ($i = 0; $i -lt $cols.Count; $i++) {
         $d = $cols[$i]; $k = $d.ToString('yyyy-MM-dd')
         $x = $Layout.AxisW + $i * $Layout.ColW; $iw = $Layout.ColW
@@ -142,7 +142,7 @@ function Build-TimetableItems($Slots, $Blocks, $Done, [datetime]$Monday, [int]$H
         }
     }
     if ($Half -gt 0) {
-        $seg = if ($Half -eq 1) { $Cfg.Work[1] } else { $Cfg.Work[0] }
+        $seg = Get-WorkHalf $Cfg $(if ($Half -eq 1) { 1 } else { 0 })
         for ($i = 0; $i -lt $cols.Count; $i++) {
             $x = $Layout.AxisW + $i * $Layout.ColW; $y0 = ConvertTo-TtY $Layout ([timespan]$seg[0]); $y1 = ConvertTo-TtY $Layout ([timespan]$seg[1])
             $items.Add((New-TtItem 'shade' $x $y0 $Layout.ColW ($y1 - $y0) $cols[$i] $null "shade|$($cols[$i].Ticks)"))

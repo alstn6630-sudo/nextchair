@@ -8,7 +8,7 @@ function Get-AvailEmptyText { '이 기간에 가능한 시간이 없습니다' }
 function Get-AvailItems($DayResults, [int]$Minutes, [datetime]$Now, [int]$Half, $Cfg, $Pending = @{}) {
     $items = New-Object System.Collections.ArrayList
     if ($null -eq $DayResults) { return @() }
-    $pm0 = [timespan]$Cfg.Work[1][0]; $am1 = [timespan]$Cfg.Work[0][1]
+    $pm0 = (Get-PmStart $Cfg); $am1 = [timespan](Get-WorkHalf $Cfg 0)[1]
     foreach ($day in @($DayResults)) {
         if ($null -eq $day -or $day.Reason -in 'weekend', 'holiday', 'closed') { continue }
         if ($Pending -and $Pending.ContainsKey($day.Date.ToString('yyyy-MM-dd'))) { continue }
