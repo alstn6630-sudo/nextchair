@@ -1,10 +1,8 @@
 ﻿# Update apply tests (F9 apply part): package download/verify, apply with backup, keep user files, rollback. Temp folders only; no network.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'io\Update.ps1'); . (Join-Path $root 'tools\Update-Apply.ps1')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $enc = New-Object Text.UTF8Encoding $true
 function W([string]$Path, [string]$Text) { $d = Split-Path $Path -Parent; if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }; [IO.File]::WriteAllText($Path, $Text, $enc) }
 function Get-Txt([string]$Path) { [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) }
@@ -115,4 +113,4 @@ T 'upd-no-asset' @([bool]$e4) @($true)
 $o5 = New-OldTree; [void](Invoke-UpdateApply -Root $o5 -NewDir (New-NewTree) -OldVersion '1.0' -NewVersion '1.1' -Note "첫 줄`n둘째" -NoRestart)
 T 'upd-note-once' @((Get-UpdateJustApplied $o5 '1.1'), (Get-UpdateJustApplied $o5 '1.1'), (Get-UpdateJustApplied $o5 '1.0')) @('첫 줄', $null, $null)
 foreach ($x in $tmps) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue }
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n UPDATE APPLY CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

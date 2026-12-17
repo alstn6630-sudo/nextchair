@@ -1,9 +1,7 @@
 ﻿# Screen/range logic tests (synthetic; no EMR access).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ScreenReader.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $cfg = Import-SlotConfig $root
 T 'default-offset-28' $cfg.OffsetDays 28
 T 'workdays-5' $cfg.Workdays 5
@@ -111,4 +109,4 @@ T 'row-dept-junk-is-im-pr-punct' @($dj[0].Dept, $dj[1].Dept, $dj[2].Dept) @('IM'
 $hd = @(@($live | Where-Object { $_.Text -ne '진료과' }) + (HW '친료과' 467 34))
 T 'col-dept-misread-title' ($null -ne (Get-GridColumnRanges $hd 175 259 3186).Dept) $true
 T 'col-plan-not-dept' @(($g6.Dept[1] -le 527), ($g6.Plan[0] -ge $g6.Phone[1])) @($true, $true)
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) SCREEN CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

@@ -1,12 +1,7 @@
 ﻿# Residents tests: one doctor list (config\doctors.json v2) shared by both tabs; migration from the old two-file layout.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'core\SlotPlan.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 $bom = New-Object Text.UTF8Encoding($true)
 function New-Root { $r = Join-Path ([IO.Path]::GetTempPath()) ('nctest_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force (Join-Path $r 'config') | Out-Null; $r }
 function W([string]$Path, [string]$Text) { [IO.File]::WriteAllText($Path, $Text, $bom) }
@@ -67,4 +62,4 @@ try {
     $cfg2 = [pscustomobject]@{ Root = $r; DoctorName = ''; CaseTally = [pscustomobject]@{} }
     T 'res-slot-noowner' @((Get-DoctorChoices $cfg2) | ForEach-Object { $_.Name }) @('가상A', '가상C')
 } finally { foreach ($x in $tmps) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue } }
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n RESIDENTS CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

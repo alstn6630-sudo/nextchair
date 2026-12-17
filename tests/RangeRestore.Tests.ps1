@@ -1,10 +1,8 @@
 ﻿# Read-EmrRange restores the doctor screen the user had (regression: the text-read stats once overwrote the saved state). Fake EMR functions only.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 foreach ($f in 'core\Core.ps1', 'io\Config.ps1', 'io\EmrAutomation.ps1', 'io\ScreenReader.ps1', 'io\SessionReader.ps1', 'io\FastEmr.ps1', 'io\EmrDateTyped.ps1') { . (Join-Path $root $f) }
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $cfg = Import-SlotConfig $root
 $script:restored = New-Object System.Collections.ArrayList
 function Initialize-CuaDaemon($Cfg) { }
@@ -31,5 +29,4 @@ function Read-EmrDayFast($H, $Day) { throw (New-EmrError 'ocr' 'x') }
 try { [void](Read-EmrRange $cfg ([datetime]'2026-12-14') ([datetime]'2026-12-14')) } catch { }
 T 'range-restore-on-error' @($script:restored) @('ZZ원래의사|False')
 
-Write-Host "RangeRestore: $($script:n - $script:fail)/$($script:n) passed"
-exit $script:fail
+Complete-Tests

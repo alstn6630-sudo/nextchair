@@ -1,11 +1,9 @@
 ﻿# Case tally day read / restore / worker loop tests. Fake EMR functions and a fake clock only; fake patients only.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 foreach ($f in 'core\Core.ps1', 'io\Config.ps1', 'io\EmrAutomation.ps1', 'io\ScreenReader.ps1', 'io\SessionReader.ps1', 'io\FastEmr.ps1', 'io\TabSwitch.ps1', 'io\Credential.ps1', 'io\Flow.ps1',
                  'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\EmrDateTyped.ps1', 'io\AgentCursor.ps1', 'io\CaseFlow.ps1') { . (Join-Path $root $f) }
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $cfg = Import-SlotConfig $root
 $cfg.DoctorName = 'ZZ의사'
 function Get-Stage([scriptblock]$Block) { try { & $Block; $null } catch { $_.Exception.Data['Stage'] } }
@@ -220,4 +218,4 @@ $st = Import-CaseStore $tmp4 'ZZ의사'; $script:failMap = @{}
 T 'backfill-fail-no-stamp' @(($script:read -join ','), $st.Days['2026-11-30'].Status, $st.Days['2026-11-30'].Fails, $st.Days['2026-11-30'].MemoFilled) @('12-03,11-30,12-01,12-02', 'done', 0, $false)
 [void](Get-Events $s)
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CASE FLOW CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

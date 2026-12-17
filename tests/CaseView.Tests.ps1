@@ -1,10 +1,8 @@
 ﻿# Case tally tab tests (-STA): controls are built on a TabPage that is never shown. Fake patients only; no EMR.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 foreach ($f in 'core\Core.ps1', 'core\SlotPlan.ps1', 'io\Config.ps1', 'ui\ResidentDialog.ps1', 'io\EmrAutomation.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\CaseWorker.ps1', 'io\OcrCheck.ps1', 'ui\CaseTallyView.ps1') { . (Join-Path $root $f) }
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 $tmpRoot = Join-Path $env:TEMP ('caseview_' + [guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path (Join-Path $tmpRoot 'config') -Force)
@@ -109,4 +107,4 @@ T 'res-select-refused-while-busy' @((Select-CaseResident 'ZZ삼년'), $cv.Doctor
 $script:EmrLockHeld['Local\nextchair-emr'] = $null; $cv.Worker = $null
 Remove-Item $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CASE VIEW CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

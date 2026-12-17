@@ -1,10 +1,8 @@
 ﻿# EMR row merge / session block tests (synthetic; no EMR access).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $cfg = Import-SlotConfig $root
 function New-TestRow($s, $e, $no, $nm) { [pscustomobject]@{ Start = [timespan]$s; End = [timespan]$e; Y = 0; Name = $nm; PtNo = $no; Plan = ''; Memo = '' } }
 $p1 = @((New-TestRow '09:00' '09:30' '11111111' 'A'), (New-TestRow '09:00' '09:30' '22222222' 'B'))
@@ -45,4 +43,4 @@ T 'sess-am' @($sb.Kind, $sb.Start.ToString('HH:mm'), $sb.End.ToString('HH:mm'), 
 T 'sess-pm-newpt' (New-SessionBusy ([datetime]'2027-01-05') 1 'newpt' $cfg).Label '오후 신환'
 T 'sess-closed' (New-SessionBusy ([datetime]'2027-01-05') 0 'closed' $cfg).Label '오전 휴진·휴가'
 T 'sess-unknown' (New-SessionBusy ([datetime]'2027-01-05') 1 'unknown' $cfg).Label '오후 판독 불가'
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) EMR ROW CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

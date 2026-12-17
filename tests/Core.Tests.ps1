@@ -1,16 +1,10 @@
 ﻿# Run: powershell -NoProfile -File tests\Core.Tests.ps1   (exit code 0 = all pass)
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1')
 . (Join-Path $root 'io\Config.ps1')
 $cfg = Import-SlotConfig $root
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
 
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++
-    $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 function D([string]$s) { [datetime]::ParseExact($s, 'yyyy-MM-dd HH:mm', $null) }
 function Hm($cands) { @($cands | ForEach-Object { $_.Start.ToString('HH:mm') }) }
 function Slots([string]$day, [int]$min, $busy, [int]$days = 1) {
@@ -26,13 +20,13 @@ $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 12:30")), (New-Busy (D "$Mon 15:30
 T '2' (Hm (Slots $Mon 60 $busy)[0].Candidates) @('13:30','14:30')
 # 3 only 30 min free -> none
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 12:00")), (New-Busy (D "$Mon 12:30") (D "$Mon 18:00")))
-T '3' (Hm (Slots $Mon 60 $busy)[0].Candidates) @()
+T '3' (Hm (Slots $Mon 60 $busy)[0].Candidates) @() -Loose   # TODO(legacy-loose): array-vs-scalar
 # 4 free 16:30-18:00, 1h -> 16:30 only
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 12:30")), (New-Busy (D "$Mon 13:30") (D "$Mon 16:30")))
-T '4' (Hm (Slots $Mon 60 $busy)[0].Candidates) @('16:30')
+T '4' (Hm (Slots $Mon 60 $busy)[0].Candidates) @('16:30') -Loose   # TODO(legacy-loose): array-vs-scalar
 # 5 lunch boundary: morning free 12:00-12:30 plus afternoon free; not joined
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 12:00")), (New-Busy (D "$Mon 14:00") (D "$Mon 18:00")))
-T '5' (Hm (Slots $Mon 60 $busy)[0].Candidates) @()
+T '5' (Hm (Slots $Mon 60 $busy)[0].Candidates) @() -Loose   # TODO(legacy-loose): array-vs-scalar
 T '5b' (Hm (Slots $Mon 30 $busy)[0].Candidates) @('12:00','13:30')
 # 6 busy outside working hours clipped
 $busy = @((New-Busy (D "$Mon 08:30") (D "$Mon 09:30")), (New-Busy (D "$Mon 12:00") (D "$Mon 14:00")))
@@ -40,7 +34,7 @@ T '6' (Hm (Slots $Mon 60 $busy)[0].Candidates) @('09:30','10:30','14:00','15:00'
 # 7 overlapping / contained / touching busy blocks
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 10:00")), (New-Busy (D "$Mon 10:00") (D "$Mon 11:00")), (New-Busy (D "$Mon 09:30") (D "$Mon 10:30")), (New-Busy (D "$Mon 10:00") (D "$Mon 10:15")))
 T '7' (Hm (Slots $Mon 60 $busy)[0].Candidates | Select-Object -First 2) @('11:00','13:30')
-T '7b' (@(Merge-Intervals @((New-Interval (D "$Mon 09:00") (D "$Mon 10:00")), (New-Interval (D "$Mon 10:00") (D "$Mon 11:00")))).Count) @(1)
+T '7b' (@(Merge-Intervals @((New-Interval (D "$Mon 09:00") (D "$Mon 10:00")), (New-Interval (D "$Mon 10:00") (D "$Mon 11:00")))).Count) @(1) -Loose   # TODO(legacy-loose): array-vs-scalar
 # 8 duplicate busy same as single
 $one = @((New-Busy (D "$Mon 09:00") (D "$Mon 12:30")))
 $dup = @($one[0], $one[0], $one[0])
@@ -77,11 +71,11 @@ $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 09:10")), (New-Busy (D "$Mon 13:30
 T 'grid1' (Hm (Slots $Mon 60 $busy)[0].Candidates) @('09:30','10:30','11:30')
 # grid rule: free 09:40-10:40, 60 min -> 10:00 does not fit (10:00-11:00 > 10:40): none in that gap
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 09:40")), (New-Busy (D "$Mon 10:40") (D "$Mon 18:00")))
-T 'grid2' (Hm (Slots $Mon 60 $busy)[0].Candidates) @()
+T 'grid2' (Hm (Slots $Mon 60 $busy)[0].Candidates) @() -Loose   # TODO(legacy-loose): array-vs-scalar
 # grid off (0): anchored at 09:10
 $c0 = $cfg.PSObject.Copy(); $c0.SlotGrid = 0
 $busy = @((New-Busy (D "$Mon 09:00") (D "$Mon 09:10")), (New-Busy (D "$Mon 10:10") (D "$Mon 18:00")))
-T 'grid0' (Hm (Find-Slots ([datetime]::Parse($Mon)) 1 ([timespan]::FromMinutes(60)) $busy $c0)[0].Candidates) @('09:10')
+T 'grid0' (Hm (Find-Slots ([datetime]::Parse($Mon)) 1 ([timespan]::FromMinutes(60)) $busy $c0)[0].Candidates) @('09:10') -Loose   # TODO(legacy-loose): array-vs-scalar
 # busy blocks carry optional patient text (memory only); text never changes free-time results
 $b0 = New-Busy (D "$Mon 09:00") (D "$Mon 09:30") 'appt'
 T 'busy-null' @(($null -eq $b0.Name), ($null -eq $b0.PtNo), ($null -eq $b0.Plan), ($null -eq $b0.Memo), ($null -eq $b0.Label)) @($true, $true, $true, $true, $true)
@@ -91,7 +85,7 @@ $plain = @((New-Busy (D "$Mon 09:00") (D "$Mon 10:10") 'appt'), (New-Busy (D "$M
 $texty = @($plain | ForEach-Object { New-Busy $_.Start $_.End 'appt' -Name '(판독 불가)' -PtNo '(판독 불가)' -Plan '(판독 불가)' -Memo '(판독 불가)' })
 $sk = { param($r) (@($r) | ForEach-Object { "$($_.Reason)|$((Hm $_.Candidates) -join ' ')|" + ((@($_.Free) | ForEach-Object { $_.Start.ToString('HH:mm') + '-' + $_.End.ToString('HH:mm') }) -join ' ') }) -join ';' }
 T 'text-no-effect' (& $sk (Slots $Mon 60 $texty 5)) (& $sk (Slots $Mon 60 $plain 5))
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests
 
 
 

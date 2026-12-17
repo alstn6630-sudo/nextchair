@@ -1,10 +1,8 @@
 ﻿# Public-safe check tests: fake forbidden words only (the real list lives outside the repository).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'tools\Test-PublicSafe.ps1')
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $enc = New-Object Text.UTF8Encoding $true
 function Test-Throws([scriptblock]$B) { try { & $B | Out-Null; $false } catch { $true } }
 $tmp = Join-Path $env:TEMP ('psafe_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path "$tmp\proj\sub" -Force | Out-Null
@@ -47,4 +45,4 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     T 'safe-no-usegit-sees-ignored' @(@(Test-PublicSafe "$tmp\proj" $fb | Where-Object { $_ -like 'docs*' }).Count) @(1)
 }
 Remove-Item $tmp -Recurse -Force
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n PUBLIC SAFE CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

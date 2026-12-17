@@ -1,10 +1,10 @@
 ﻿# Package tests: builds the three zips into a temp folder and checks them. Takes a while (zips ~40 MB of cua-driver).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $out = Join-Path $env:TEMP ('pkgtest_' + [guid]::NewGuid().ToString('N'))
+# 가짜 cua 실행 파일(실제 30MB 파일 대신): 포장 규칙만 시험
+foreach ($n in @('cua-driver.exe','cua-cursor-theme.exe','cua-driver-uia.exe','cua_driver_sdk.dll','cua_driver_node_runtime.node','cua_driver_abi.h')) { [IO.File]::WriteAllText((Join-Path $root ('tools\cua-driver\' + $n)), 'x') }
 $toolVer = (Get-Content (Join-Path $root 'tools\cua-driver\VERSION') -Raw -Encoding UTF8).Trim()
 try {
     $msg = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\Package.ps1') -Version '9.9.9' -OutDir $out 2>&1
@@ -32,4 +32,4 @@ try {
     T 'pkg-unpacked-required' @((Test-Path "$tmp\nextchair\ui\App.ps1"), (Test-Path "$tmp\nextchair\NextChair.cmd"), (Test-Path "$tmp\nextchair\logs")) @($true, $true, $true)
     Remove-Item $tmp -Recurse -Force
 } finally { if (Test-Path $out) { Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue } }
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n PACKAGE CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

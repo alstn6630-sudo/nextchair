@@ -1,9 +1,7 @@
 ﻿# Update check tests (F9 check part): version compare, release parse, offer. No network: $Http is faked.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'io\Update.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 T 'ver-order' @((Compare-AppVersion '2026.12.8' '2026.12.16'), (Compare-AppVersion '2026.12.16' '2026.12.16.1'), (Compare-AppVersion 'v2026.12.16' '2026.12.16'), (Compare-AppVersion '2026.12.16.1' '2026.12.16')) @(-1, -1, 0, 1)
 T 'ver-1-0' @((Compare-AppVersion '1.0' '1.0.1'), (Compare-AppVersion '1.0' '1.0.0'), (Compare-AppVersion '1.10' '1.9'), (Compare-AppVersion '2026.12.08' '1.0'), (Compare-AppVersion 'v1.0' 'V1.0')) @(-1, 0, 1, 1, 0)
 T 'ver-garbage' @((Compare-AppVersion '' '1.0'), (Compare-AppVersion 'abc' '1.0'), (Compare-AppVersion '1.0-beta' '1.0')) @(-1, -1, 0)   # unknown segments count as 0
@@ -30,4 +28,4 @@ T 'cfg-read' @((Import-UpdateConfig $tmp).Check, (Import-UpdateConfig $tmp).Repo
 [IO.File]::WriteAllText("$tmp\config\update.json", '{broken', (New-Object Text.UTF8Encoding $true))
 T 'cfg-broken' @((Import-UpdateConfig $tmp).Check) @($false)
 Remove-Item $tmp -Recurse -Force
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n UPDATE CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

@@ -1,12 +1,7 @@
 ﻿# Defaults tests: user config files are created from *.default.json; no real person names in defaults or code.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ExcelParser.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 function New-FakeRoot { $r = Join-Path ([IO.Path]::GetTempPath()) ('nctest_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force (Join-Path $r 'config') | Out-Null
     foreach ($f in 'settings', 'doctors', 'columns', 'update') { Copy-Item (Join-Path $root "config\$f.default.json") (Join-Path $r "config\$f.default.json") }; $r }
 $tmps = @()
@@ -49,4 +44,4 @@ try {
     $s = Get-Content (Join-Path $root 'config\settings.default.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     T 'default-settings' @($s.emr.doctorName, $s.setupDone, [bool]$s.caseTally.residents) @('', $false, $false)
 } finally { foreach ($x in $tmps) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue } }
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n DEFAULTS CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

@@ -1,12 +1,7 @@
 ﻿# AvailList tests: the "가능한 시간" list built from Find-Slots output (pure functions; fake schedule only).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'core\AvailList.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 $cfg = [pscustomobject]@{ Work = @(, @('09:00', '12:30') + , @('13:30', '18:00')); Weekdays = @(1, 2, 3, 4, 5); Holidays = @(); HolidayAdd = @(); HolidayRemove = @(); SlotGrid = 30 }
 $cfg.Work = @(@('09:00', '12:30'), @('13:30', '18:00'))
 $d1 = [datetime]'2027-12-16'; $d2 = [datetime]'2027-12-17'   # Thursday, Friday
@@ -61,4 +56,4 @@ T 'avail-null-input' @(Get-AvailItems $null 60 $now0 0 $cfg).Count 0
 # format
 $s = Slots @($d1) 90 @((Day $d1 10 30 18 0)); $it = @(Get-AvailItems $s 90 $now0 0 $cfg)
 T 'avail-format-90' (Format-AvailItem $it[0]) '12/16(목) 09:00~10:30  1시간 30분'
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n AVAIL LIST CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

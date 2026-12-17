@@ -1,12 +1,7 @@
 ﻿# Format tests: the [결과 복사] text, including that day's appointments (names/numbers go to the clipboard only). Fake patients.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'ui\Format.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join "`n"); $e = ($Expected -join "`n")
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 $d = [datetime]'2027-12-16'
 function Day($cands, $free) { [pscustomobject]@{ Date = $d; Reason = $null; Candidates = @($cands | ForEach-Object { New-Interval ([datetime]$_) ([datetime]$_).AddMinutes(60) }); Free = @($free) } }
 $day = Day @('2027-12-16 09:00') @((New-Interval ([datetime]'2027-12-16 09:00') ([datetime]'2027-12-16 10:30')))
@@ -40,4 +35,4 @@ $full = [pscustomobject]@{ Date = $d; Reason = 'full'; Candidates = @(); Free = 
 $t5 = Format-SlotResult @($full) 60 @{ '2027-12-16' = '오후 신환 제외' } @((Appt 10 30 '가상환자' '99000001' '인상'))
 $l5 = Lines $t5
 T 'copy-full-day' @($l5[-3], $l5[-2], $l5[-1]) @('2027-12-16 (목)   - 빈 시간 없음', '               예약: 10:30 가상환자(99000001) 인상', '               ※ 오후 신환 제외')
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n FORMAT CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

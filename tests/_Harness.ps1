@@ -126,7 +126,7 @@ function T([string]$Name, $Actual, $Expected, [switch]$Loose) {
 }
 
 # 격리된 임시 앱 루트 생성 (기본 설정 및 코드만 복사, 대용량 바이너리 제외)
-function New-TestRoot {
+function New-TestRoot([switch]$UserConfig) {
     $dest = Join-Path ([IO.Path]::GetTempPath()) ('nctest_' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
 
@@ -185,8 +185,16 @@ function New-TestRoot {
         }
     }
 
+    # 사용자 설정 파일 흉내: default에서 복사 (실제 사용자 파일은 절대 쓰지 않음)
+    if ($UserConfig) {
+        foreach ($n in @('settings', 'doctors', 'columns', 'update')) {
+            $d = Join-Path $destCfg ($n + '.default.json')
+            if (Test-Path $d) { Copy-Item -Path $d -Destination (Join-Path $destCfg ($n + '.json')) -Force | Out-Null }
+        }
+    }
+
     # 루트 실행 스크립트 복사
-    foreach ($name in @('NextChair.cmd', 'run.cmd')) {
+    foreach ($name in @('NextChair.cmd', 'run.cmd', 'README.md')) {
         $srcFile = Join-Path $script:HarnessRepoRoot $name
         if (Test-Path $srcFile) {
             Copy-Item -Path $srcFile -Destination $dest -Force | Out-Null

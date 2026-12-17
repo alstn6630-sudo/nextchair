@@ -1,12 +1,7 @@
 ﻿# Problem report: pure helpers (last problem lines from the log, summary text for copy) and wiring in the app.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 $ErrorActionPreference = 'Stop'
 . (Join-Path $root 'ui\ProblemReport.ps1')
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 $log = @(
     '2026-12-17T09:00:01 step open t=1s',
     '2026-12-17T09:00:09 run-ok',
@@ -78,4 +73,4 @@ T 'send-fail-net-text' ([bool]((Get-ReportFailText 0) -match '인터넷')) $true
 $ap = Get-Content (Join-Path $root 'ui\AppInfo.ps1') -Raw -Encoding UTF8
 T 'endpoint-is-report-path' ([bool]($ap -match "ReportEndpoint = 'https://[^']+/report'")) $true
 T 'app-summary-uses-items' ([bool]($appSrc -match 'Format-ReportItemLine')) $true
-if ($script:fail) { Write-Host "ProblemReport: $script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ProblemReport: all $script:n passed" -ForegroundColor Green }
+Complete-Tests

@@ -1,13 +1,8 @@
 ﻿# Integration: tree parsing, file -> slots -> text, and headless UI construction (form is never shown).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 $ErrorActionPreference = 'Stop'
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ExcelParser.ps1')
 . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'ui\Format.ps1')
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 # tree parser (sample copied from a real driver reading, names only)
 $md = @'
 - Window "x"
@@ -20,6 +15,7 @@ T 'tree count' $els.Count 3
 T 'find search' (Find-CuaElement $els '조회' 'Button').Index 0
 T 'find excel' (Find-CuaElement $els '엑셀' 'Button').Id 'btnExcel'
 # file -> text
+$realLog = Join-Path $script:HarnessRepoRoot 'logs\nextchair.log';$realLogBefore = if (Test-Path $realLog) { (Get-Item $realLog).Length } else { -1 }
 $cfg = Import-SlotConfig $root; $map = Import-ColumnMap $root
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('slotint_' + [guid]::NewGuid().ToString('N') + '.csv')
 [IO.File]::WriteAllText($tmp, "예약일,예약시간,성명`n2027-01-04,09:00~12:30,DUMMY`n2027-01-04,13:30~15:30,DUMMY`n2027-01-05,10:00~11:00,DUMMY", (New-Object Text.UTF8Encoding($true)))
@@ -36,6 +32,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 . (Join-Path $root 'core\SlotPlan.ps1'); . (Join-Path $root 'ui\SlotFlow.ps1')
 function Get-OwnVisible($c) { [System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($c, @(2)) }
 $tp = New-Object System.Windows.Forms.TabPage; $tp.Size = New-Object System.Drawing.Size(1100, 650)
+$cfg.DoctorName = 'owner-x'   # default config has no owner name
 $ui = New-SlotFlowPages $tp $cfg $root
 Show-SlotPage 'pick'; T 'flow-pick-visible' @((Get-OwnVisible $ui.Pick), (Get-OwnVisible $ui.Cond), (Get-OwnVisible $ui.Result)) @($true, $false, $false)
 Show-SlotPage 'cond'; T 'flow-cond-visible' @((Get-OwnVisible $ui.Pick), (Get-OwnVisible $ui.Cond)) @($false, $true)
@@ -195,4 +192,6 @@ $pk = Get-Content (Join-Path $root 'tools\Package.ps1') -Raw -Encoding UTF8
 T 'pkg-user-files-excluded' ([bool]($pk -match "'settings\.json', 'doctors\.json', 'columns\.json', 'update\.json'")) $true   # Task 12: the zips carry only *.default.json; the program copies them on first start
 T 'pkg-default-setup-not-done' ((Get-Content (Join-Path $root 'config\settings.default.json') -Raw -Encoding UTF8 | ConvertFrom-Json).setupDone) $false   # each new PC gets the first-run setup
 $form.Dispose()
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) INTEGRATION CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+$realLogAfter = if (Test-Path $realLog) { (Get-Item $realLog).Length } else { -1 }
+T 'integration-real-logs-untouched' $realLogAfter $realLogBefore
+Complete-Tests

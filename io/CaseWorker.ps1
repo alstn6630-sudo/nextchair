@@ -9,7 +9,7 @@ $script:CaseWorkerFiles = @('core\Core.ps1', 'io\Config.ps1', 'io\EmrAutomation.
 # $Doctor: the resident whose cases are read (진료의 on the EMR doctor screen); $StartDate: that resident's training start.
 function New-CaseSync([string]$Root, [string]$Doctor, [string]$StartDate = '') {
     [hashtable]::Synchronized(@{ Stop = $false; Yield = $false; Events = (New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]')
-                                 Root = $Root; Doctor = $Doctor; StartDate = $StartDate; Running = $false })
+                                 Root = $Root; Doctor = $Doctor; StartDate = $StartDate; Running = $false; LockName = [string]$script:EmrLockName })
 }
 
 # Code is loaded from $CodeRoot (and its config), data goes to $Sync.Root. $ExtraFiles load last (tests: fakes).
@@ -22,6 +22,7 @@ function Start-CaseWorker([string]$CodeRoot, $Sync, [string[]]$ExtraFiles = @())
         try {
             Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
             foreach ($f in $Files) { . $f }
+            if ("$($Sync.LockName)") { $script:EmrLockName = "$($Sync.LockName)" }   # tests give the worker the same private lock name
             $cfg = Import-SlotConfig $CodeRoot
             $cfg | Add-Member -NotePropertyName CuaSession -NotePropertyValue '케이스 집계 중' -Force   # the cursor badge text
             # the resident chosen in the tab: the doctor screen shows that 진료의, reading starts at that resident's start date

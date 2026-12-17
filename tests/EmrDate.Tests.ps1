@@ -1,11 +1,9 @@
 ﻿# Typed EMR date move: key planner, method choice, FastEmr hooks (synthetic; no EMR access).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1')
 . (Join-Path $root 'io\EmrDateTyped.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 $ymd = @('year', 'month', 'day')
 T 'order' @(((Get-EmrDateFieldOrder '2026-12-07') -join ','), ($null -eq (Get-EmrDateFieldOrder '2026년 12월 7일')), ($null -eq (Get-EmrDateFieldOrder ''))) @('year,month,day', $true, $true)
@@ -59,4 +57,4 @@ $script:calls = @(); $script:failTyped = 'popup'; $thrown = $false; try { [void]
 $script:calls = @(); $script:failTyped = $null; $script:sameThread = $true; [void](Set-EmrDate $h ([datetime]'2025-03-01')); T 'pick-same-thread-arrow' ($script:calls -join ',') 'arrow'
 $script:calls = @(); $script:sameThread = $false; [void](Set-EmrDate $h ([datetime]'2026-12-07')); T 'pick-same-day-nothing' ($script:calls -join ',') ''
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) EMR DATE CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

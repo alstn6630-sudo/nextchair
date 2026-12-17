@@ -1,12 +1,7 @@
 ﻿# Case memo tests: Memo column in cases.tsv (7 and 8 columns), classification with memo. Fake patients only; no EMR.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'core\CaseCore.ps1'); . (Join-Path $root 'io\CaseStore.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) {
-    $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ',')
-    if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red }
-}
 function New-Root { $r = Join-Path ([IO.Path]::GetTempPath()) ('nctest_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $r | Out-Null; $r }
 function B([datetime]$Day, $Plan, $PtNo, $Name, $Memo) { New-Busy ($Day.AddHours(9)) ($Day.AddHours(9.5)) 'appt' -Name $Name -PtNo $PtNo -Plan $Plan -Memo $Memo }
 $at = [datetime]'2027-02-01 10:00:00'; $d1 = [datetime]'2027-01-04'; $d2 = [datetime]'2027-01-05'
@@ -87,4 +82,4 @@ $st = Import-CaseStore $r 'ZZ의사'; T 'filled-cleared-by-read' @($st.Days['202
 Add-CaseDayStatus $r 'ZZ의사' @($d1) 'memo-filled'; Compress-CaseStore $r
 $st = Import-CaseStore $r 'ZZ의사'; T 'filled-survives-compress' @($st.Days['2027-01-04'].MemoFilled, $st.Days['2027-01-04'].Status) @($true, 'done')
 foreach ($x in $tmps) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue }
-if ($script:fail) { Write-Host "$script:fail of $script:n FAILED" -ForegroundColor Red; exit 1 } else { Write-Host "ALL $script:n CASE MEMO CHECKS PASSED" -ForegroundColor Green }
+Complete-Tests

@@ -1,9 +1,7 @@
 ﻿# Session/schedule-cell + note formatting tests (synthetic; no EMR access).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'ui\Format.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 # (1) Get-SessionClass
 T 'cls-Assist' (Get-SessionClass 'Assist') 'assist'
@@ -47,4 +45,4 @@ T 'closed-hyujin' (Get-SessionClass '휴진') 'closed'
 T 'closed-hakhoe' (Get-SessionClass '학회') 'closed'
 T 'work-jinro-ocr' (Get-SessionClass 'E진로') 'work'
 T 'work-split' (Get-SessionClass '진 료') 'work'
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) SESSION CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

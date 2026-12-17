@@ -1,9 +1,7 @@
 ﻿# Case tally EMR window picker: pure selection over fake process objects (no real EMR).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 $ErrorActionPreference = 'Stop'
 . (Join-Path $root 'io\CaseEmrPick.ps1')
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 function P([int]$Id, [string]$Title, [int64]$H = 100) { [pscustomobject]@{ Id = $Id; MainWindowTitle = $Title; MainWindowHandle = [IntPtr]$H } }
 
 $login = P 2984 '로그인'
@@ -28,4 +26,4 @@ T 'pick-previous-now-care' (Pick @((P 18000 'x 치과병원 - [환자진료]'), 
 T 'pick-only-tab-name-checked' (Pick @((P 19000 '진료지원팀 [REAL] 가상 치과병원 - [외래예약리스트]'), $care)) @(19000, '')
 T 'pick-tab-with-suffix-care' (Pick @((P 19001 '[REAL] 가상 치과병원 - [환자진료] '))) @(0, 'window')
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CASE EMR PICK CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

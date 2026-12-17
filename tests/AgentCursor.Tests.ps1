@@ -1,9 +1,7 @@
 ﻿# Agent cursor overlay helper tests (no EMR, no real cursor; cua-driver is never reached here).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'io\AgentCursor.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 $e = [IntPtr]100; $o = [IntPtr]200
 T 'vis-table' @((Test-AgentCursorVisible $true $true $e $e $e), (Test-AgentCursorVisible $false $false $e $e $e), (Test-AgentCursorVisible $false $true $o $e $e), (Test-AgentCursorVisible $false $true $e $o $e), (Test-AgentCursorVisible $false $true 'skip' $e $e), (Test-AgentCursorVisible $false $true $e $e $e)) @($false, $false, $false, $false, $true, $true)
@@ -41,4 +39,4 @@ $script:sent = @(); Start-AgentCursor $bad '케이스 집계 중' ([IntPtr]9); S
 T 'session-start-stop' ($script:sent -join ',') 'start_session,end_session'
 T 'state-reset' @(($null -eq $script:AgentCursor.Session), ($null -eq $script:AgentCursor.Enabled)) @($true, $true)
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) AGENT CURSOR CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

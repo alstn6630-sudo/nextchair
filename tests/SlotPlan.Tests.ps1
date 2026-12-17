@@ -1,9 +1,7 @@
 ﻿# Main-screen pure logic tests (dates, labels, lists). Synthetic config; no EMR access.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'core\SlotPlan.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 # --- Task 1: dates and labels ---
 $c = [pscustomobject]@{ Weekdays = @(1,2,3,4,5); Workdays = 5; Holidays = @('2027-02-08','2027-02-09','2027-03-01'); HolidayAdd = @(); HolidayRemove = @() }
@@ -98,4 +96,4 @@ T 'emr-mismatch' (Get-EmrUserMismatch '가상의사' @('가상C  [REAL] 가상 �
 T 'emr-mismatch-noowner' (Get-EmrUserMismatch '' @($live)) ''
 T 'emr-mismatch-login-window' (Get-EmrUserMismatch '가상의사' @('로그인', $live)) ''
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) SLOTPLAN CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests

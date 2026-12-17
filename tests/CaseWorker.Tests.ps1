@@ -1,10 +1,8 @@
 ﻿# Case tally worker tests: runspace OCR, queue, EMR lock (synthetic; no EMR access). Run with -STA.
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\EmrLock.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 
 # copy of Screen.Tests.ps1 New-FakeGrid (fake names only)
 function New-FakeGrid {
@@ -72,4 +70,8 @@ T 'worker-no-error-events' @($kept | Where-Object { $_.Type -eq 'log' -and $_.Te
 $bad = [pscustomobject]@{ Handle = $null }; T 'stop-null-worker' (Stop-CaseWorker $null $sync 100) $true
 Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) CASE WORKER CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+# WP0: the lock name is overridable, so tests never touch the real app's lock
+$savedLockName = $script:EmrLockName; $custom = New-TestLockName; $script:EmrLockName = $custom
+T 'emrlock-custom-name-isolated' @((Enter-EmrLock 0), [bool]$script:EmrLockHeld[$custom], [bool]$script:EmrLockHeld['Local\nextchair-emr']) @($true, $true, $false)
+Exit-EmrLock; $script:EmrLockName = $savedLockName
+Complete-Tests

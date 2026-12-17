@@ -190,7 +190,7 @@ function Start-CaseAuto {
 function Stop-CaseAuto {
     $cv = $script:CaseView
     if (-not $cv -or -not $cv.Worker) { return $true }
-    if ($script:EmrLockHeld -and $script:EmrLockHeld['Local\nextchair-emr']) { return $false }   # a lookup on this thread holds the EMR: the worker could not restore
+    if ($script:EmrLockHeld -and $script:EmrLockHeld[$script:EmrLockName]) { return $false }   # a lookup on this thread holds the EMR: the worker could not restore
     $wasBusy = $cv.Busy; $cv.Busy = $true   # the timer keeps updating the list but leaves the worker alone meanwhile
     $cv.Toggle.Enabled = $false; $cv.RangeReset.Enabled = $false; $cv.RetryDay.Enabled = $false
     $cv.Status.Text = '상태: 끄는 중: EMR 원래대로 되돌리는 중'

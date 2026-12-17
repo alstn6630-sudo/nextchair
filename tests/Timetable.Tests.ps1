@@ -1,9 +1,7 @@
 ﻿# Timetable geometry / item tests (synthetic; no EMR access, no window shown).
-$root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot '_Harness.ps1'); $root = New-TestRoot -UserConfig
 . (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'ui\TimetableView.ps1')
 $ErrorActionPreference = 'Stop'
-$script:fail = 0; $script:n = 0
-function T([string]$Name, $Actual, $Expected) { $script:n++; $a = ($Actual -join ','); $e = ($Expected -join ','); if ($a -ne $e) { $script:fail++; Write-Host "FAIL $Name`n  expected: [$e]`n  actual:   [$a]" -ForegroundColor Red } }
 $cfg = Import-SlotConfig $root
 function D([string]$s) { [datetime]::ParseExact($s, 'yyyy-MM-dd HH:mm', $null) }
 $mon = [datetime]'2027-01-04'
@@ -47,9 +45,9 @@ T 'half-am-only' @($tuePm.Kind, $tuePm.Ref.OutOfHalf, (Cnt $ih shade)) @('short'
 $sig = { param($d, $dn, $nt, $m) Get-TtDaySignature $d $blocks $dn $nt $m 0 $mon }
 $old = @($mon, $mon.AddDays(1), $mon.AddDays(2), $mon.AddDays(3), $mon.AddDays(4) | ForEach-Object { & $sig $_ @{} $null 60 })
 $new = @($old); $new[2] = & $sig $mon.AddDays(2) @{ '2027-01-06' = $true } $null 60
-T 'dirty-done-flip' (Get-TtDirtyColumns $old $new) @(2)
+T 'dirty-done-flip' (Get-TtDirtyColumns $old $new) @(2) -Loose   # TODO(legacy-loose)
 $new2 = @($old); $new2[1] = & $sig $mon.AddDays(1) @{} '오전 신환 제외' 60
-T 'dirty-note' (Get-TtDirtyColumns $old $new2) @(1)
+T 'dirty-note' (Get-TtDirtyColumns $old $new2) @(1) -Loose   # TODO(legacy-loose)
 T 'dirty-minutes' (Get-TtDirtyColumns $old @($mon, $mon.AddDays(1), $mon.AddDays(2), $mon.AddDays(3), $mon.AddDays(4) | ForEach-Object { & $sig $_ @{} $null 30 })) @(0, 1, 2, 3, 4)
 # 3+ appointments at the same time: two lanes drawn, the rest folded into one '+N' card (third lane) with every folded line in its detail
 $b4 = @('P', 'Q', 'R', 'S' | ForEach-Object { New-Busy (D '2027-01-04 10:00') (D '2027-01-04 10:30') 'appt' -Name $_ -Plan "plan$_" })
@@ -113,4 +111,4 @@ $gdi0 = [TtWin]::GetGuiResources([Diagnostics.Process]::GetCurrentProcess().Hand
 for ($k = 0; $k -lt 200; $k++) { Update-Timetable $(if ($k % 2) { 30 } else { 60 }) 0; $v.Canvas.DrawToBitmap($bm, (New-Object System.Drawing.Rectangle(0, 0, $bm.Width, $bm.Height))) }
 T 'gdi-leak' (([TtWin]::GetGuiResources([Diagnostics.Process]::GetCurrentProcess().Handle, 0) - $gdi0) -le 20) $true
 $bm.Dispose(); $f.Dispose(); $script:Last = $null
-if ($script:fail -eq 0) { Write-Host "ALL $($script:n) TIMETABLE CHECKS PASSED" -ForegroundColor Green; exit 0 } else { Write-Host "$($script:fail) of $($script:n) FAILED" -ForegroundColor Red; exit 1 }
+Complete-Tests
