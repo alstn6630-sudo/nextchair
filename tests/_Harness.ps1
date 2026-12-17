@@ -194,7 +194,7 @@ function New-TestRoot([switch]$UserConfig) {
     }
 
     # 루트 실행 스크립트 복사
-    foreach ($name in @('NextChair.cmd', 'run.cmd', 'README.md')) {
+    foreach ($name in @('NextChair.cmd', 'run.cmd', 'Restore-Previous.cmd', 'README.md')) {
         $srcFile = Join-Path $script:HarnessRepoRoot $name
         if (Test-Path $srcFile) {
             Copy-Item -Path $srcFile -Destination $dest -Force | Out-Null

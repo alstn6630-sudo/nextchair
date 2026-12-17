@@ -186,7 +186,7 @@ $appSrc2 = Get-Content (Join-Path $root 'ui\App.ps1') -Raw -Encoding UTF8
 T 'fr-wired' @(([bool]($appSrc2 -match 'Test-FirstRunNeeded \$cfg \$root')), ([bool]($appSrc2 -match 'Show-FirstRunDialog \$root \$cfg')), ([bool]([regex]::Match($appSrc2, 'function Start-EmrRun[\s\S]*?\n\}').Value -match 'Show-DoctorNameDialog'))) @($true, $true, $false)
 T 'fr-mismatch-warns' ([bool]([regex]::Match($appSrc2, 'function Start-EmrRun[\s\S]*?\n\}').Value -match 'Get-EmrUserMismatch \$cfg\.DoctorName \(Get-EmrWindowTitles \$cfg\)')) $true
 $pk = Get-Content (Join-Path $root 'tools\Package.ps1') -Raw -Encoding UTF8
-T 'pkg-user-files-excluded' ([bool]($pk -match "'settings\.json', 'doctors\.json', 'columns\.json', 'update\.json'")) $true   # Task 12: the zips carry only *.default.json; the program copies them on first start
+T 'pkg-user-files-excluded' ([bool]($pk -match 'settings\|doctors\|columns\|update\|holidays')) $true   # Task 12: the zips carry only *.default.json; the program copies them on first start
 T 'pkg-default-setup-not-done' ((Get-Content (Join-Path $root 'config\settings.default.json') -Raw -Encoding UTF8 | ConvertFrom-Json).setupDone) $false   # each new PC gets the first-run setup
 $form.Dispose()
 $realLogAfter = if (Test-Path $realLog) { (Get-Item $realLog).Length } else { -1 }

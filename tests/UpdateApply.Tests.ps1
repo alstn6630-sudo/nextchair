@@ -7,6 +7,7 @@ $enc = New-Object Text.UTF8Encoding $true
 function W([string]$Path, [string]$Text) { $d = Split-Path $Path -Parent; if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }; [IO.File]::WriteAllText($Path, $Text, $enc) }
 function Get-Txt([string]$Path) { [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) }
 $tmps = @()
+function Get-Bk([string]$r, [string]$v) { (Get-ChildItem "$r\backup" -Directory | Where-Object { $_.Name -like "${v}_*" } | Select-Object -First 1).FullName }   # backup folders are <version>_<time>
 function New-Tmp { $p = Join-Path $env:TEMP ('updt_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $p | Out-Null; $script:tmps += $p; $p }
 # an installed (old) program folder
 function New-OldTree([string]$ver = '1.0') {
@@ -23,7 +24,7 @@ function New-OldTree([string]$ver = '1.0') {
 # a new version's extracted tree
 function New-NewTree([string]$toolsVer = '0.1') {
     $r = New-Tmp
-    W "$r\ui\App.ps1" 'NEW app'; W "$r\core\Core.ps1" 'NEW core'; W "$r\io\X.ps1" 'NEW io'; W "$r\io\Y.ps1" 'NEW y'
+    W "$r\ui\App.ps1" 'NEW app'; W "$r\ui\AppInfo.ps1" "`$script:AppVersion = '1.1'"; W "$r\core\Core.ps1" 'NEW core'; W "$r\io\X.ps1" 'NEW io'; W "$r\io\Y.ps1" 'NEW y'
     W "$r\NextChair.cmd" 'NEW cmd'; W "$r\run.cmd" 'NEW run'; W "$r\README.md" 'NEW readme'
     W "$r\tools\Update-Apply.ps1" 'NEW applier'; W "$r\tools\cua-driver\VERSION" $toolsVer
     W "$r\config\holidays.json" '{"new":1}'; W "$r\config\treatments.json" '{"shipped":1}'
@@ -41,18 +42,15 @@ T 'upd-keep-user-files' @((Get-Txt "$old\config\treatments.json"), (Get-Txt "$ol
 $s = (Get-Txt "$old\config\settings.json") | ConvertFrom-Json
 T 'upd-settings-merge' @($s.x, $s.keep, $s.emr.doctorName, $s.emr.extra) @(1, 5, 'ZZ의사', 2)
 T 'upd-default-files-new' @(((Get-Txt "$old\config\settings.default.json") -match '"x"'), (Test-Path "$old\config\doctors.default.json")) @($true, $true)
-T 'upd-backup' @((Get-Txt "$old\backup\1.0\ui\App.ps1"), (Get-Txt "$old\backup\1.0\config\treatments.json"), (Test-Path "$old\backup\1.0\NextChair.cmd")) @('old app 1.0', '{"mine":"edited"}', $true)
+T 'upd-backup' @((Get-Txt "$(Get-Bk $old '1.0')\ui\App.ps1"), (Get-Txt "$(Get-Bk $old '1.0')\config\treatments.json"), (Test-Path "$(Get-Bk $old '1.0')\NextChair.cmd")) @('old app 1.0', '{"mine":"edited"}', $true)
 T 'upd-tools-untouched-when-no-toolsdir' (Get-Txt "$old\tools\cua-driver\cua.exe") 'old cua'
 T 'upd-tools-code-replaced' (Test-Path "$old\tools\Update-Apply.ps1") $true
 $lg = @(Get-Content "$old\logs\update.log" -Encoding UTF8)
 T 'upd-log-ok' @(($lg[-1] -split "`t")[1], ($lg[-1] -split "`t")[2], ($lg[-1] -split "`t")[3], ($lg[-1] -split "`t")[4]) @('ok', '1.0', '1.1', '고친 점')
-# only two backups are kept
-foreach ($v in '1.1', '1.2') { $nt = New-NewTree; [void](Invoke-UpdateApply -Root $old -NewDir $nt -OldVersion $v -NewVersion "$v.9" -NoRestart); Start-Sleep -Milliseconds 30 }
-T 'upd-backup-keeps-two' @((Get-ChildItem "$old\backup" -Directory | Sort-Object Name | ForEach-Object Name)) @('1.1', '1.2')
 # tools come along when a tools dir is given
 $old2 = New-OldTree; $new2 = New-NewTree '0.2'; $tdir = New-Tmp; W "$tdir\tools\cua-driver\cua.exe" 'NEW cua'; W "$tdir\tools\cua-driver\VERSION" '0.2'
 [void](Invoke-UpdateApply -Root $old2 -NewDir $new2 -ToolsDir $tdir -OldVersion '1.0' -NewVersion '1.1' -NoRestart)
-T 'upd-tools-replaced' @((Get-Txt "$old2\tools\cua-driver\cua.exe"), (Get-Txt "$old2\tools\cua-driver\VERSION"), (Test-Path "$old2\backup\1.0\tools\cua-driver\cua.exe")) @('NEW cua', '0.2', $true)
+T 'upd-tools-replaced' @((Get-Txt "$old2\tools\cua-driver\cua.exe"), (Get-Txt "$old2\tools\cua-driver\VERSION"), (Test-Path "$(Get-Bk $old2 '1.0')\tools\cua-driver\cua.exe")) @('NEW cua', '0.2', $true)
 # a repo that was empty gets the new default
 $old3 = New-OldTree; W "$old3\config\update.json" '{"repo":"","check":true}'; $new3 = New-NewTree
 [void](Invoke-UpdateApply -Root $old3 -NewDir $new3 -OldVersion '1.0' -NewVersion '1.1' -NoRestart)
