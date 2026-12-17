@@ -44,5 +44,27 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
     T 'safe-usegit' @(Test-PublicSafe "$tmp\proj" $fb -UseGit) @('sub\bad2.txt:1')
     T 'safe-no-usegit-sees-ignored' @(@(Test-PublicSafe "$tmp\proj" $fb | Where-Object { $_ -like 'docs*' }).Count) @(1)
 }
+# --- WP6: UTF-16 files, single file (release notes), .gitignore kinds, pre-push hook ---
+New-Item -ItemType Directory "$tmp\u16dir" -Force | Out-Null
+[IO.File]::WriteAllText("$tmp\u16dir\u16.txt", "x`r`nZZSECRETNAME here`r`n", [Text.Encoding]::Unicode)
+T 'publicsafe-utf16-caught' @(Test-PublicSafe "$tmp\u16dir" $fb) @('u16.txt:2')
+$notes = "$tmp\notes.md"; [IO.File]::WriteAllText($notes, "ok`r`nZZSECRETNAME`r`n", $enc)
+T 'publicsafe-notes-file' @(Test-PublicSafe $notes $fb) @('notes.md:2')
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $gr = "$tmp\gi"; New-Item -ItemType Directory "$gr\tools\cua-driver" -Force | Out-Null
+    Copy-Item (Join-Path $script:HarnessRepoRoot '.gitignore') "$gr\.gitignore"
+    Push-Location $gr; try {
+        git init -q 2>&1 | Out-Null
+        $kinds = 'a.xlsx', 'a.xls', 'a.csv', 'a.tsv', 'a.jpg', 'a.jpeg', 'a.zip', 'a.log', 'a.dpapi', 'a.bak', 'tools/cua-driver/cua-driver.exe'
+        $ign = @($kinds | ForEach-Object { git check-ignore -q $_; if ($LASTEXITCODE -eq 0) { $_ } })
+        T 'gitignore-blocks-private-kinds' @($ign.Count) @($kinds.Count)
+        $keep = @('tools/cua-driver/SHA256SUMS', 'tools/cua-driver/SOURCE.md', 'tools/cua-driver/VERSION') | ForEach-Object { git check-ignore -q $_; $LASTEXITCODE }
+        T 'gitignore-keeps-cua-sums-source' @($keep) @(1, 1, 1)
+    } finally { Pop-Location }
+    $hk = "$tmp\hookrepo"; New-Item -ItemType Directory $hk | Out-Null; Push-Location $hk; try { git init -q 2>&1 | Out-Null } finally { Pop-Location }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\Install-Hooks.ps1') -RepoRoot $hk | Out-Null
+    $hf = Join-Path $hk '.git\hooks\pre-push'
+    T 'prepush-hook-written' @((Test-Path $hf), ((Test-Path $hf) -and ((Get-Content $hf -Raw) -match 'Test-PublicSafe\.ps1')), ((Test-Path $hf) -and ((Get-Content $hf -Raw) -match '-UseGit'))) @($true, $true, $true)
+}
 Remove-Item $tmp -Recurse -Force
 Complete-Tests

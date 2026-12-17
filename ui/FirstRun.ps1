@@ -3,6 +3,15 @@
 # emptied at once. It is never shown, written to settings.json, logged or copied.
 # Needs io\Config.ps1 (Save-OwnerSetup), io\Credential.ps1, core\SlotPlan.ps1 (Get-EmrSignedInUser).
 
+# A program folder inside OneDrive is synced to the cloud, including the case records in data\. Returns a Korean warning or ''.
+function Get-InstallLocationWarning([string]$Root) {
+    $od = [Environment]::GetEnvironmentVariable('OneDrive'); $under = $false
+    if ($od -and $Root.TrimEnd('\').StartsWith($od.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { $under = $true }
+    if (-not $under -and $Root -match '(?i)\\OneDrive( - [^\\]*)?\\') { $under = $true }
+    if ($under) { return '이 폴더는 OneDrive로 동기화됩니다. 케이스 기록(data)이 클라우드로 올라갈 수 있으니 바탕화면 밖(예: C:\NextChair)으로 옮기세요.' }
+    ''
+}
+
 # Needed when the owner name is empty, or setup was never finished. A PC that already has a name and a saved password counts as done.
 function Test-FirstRunNeeded($Cfg, [string]$Root) {
     if ([string]::IsNullOrWhiteSpace([string]$Cfg.DoctorName)) { return $true }
@@ -26,7 +35,7 @@ function New-FirstRunForm([string]$Root, $Cfg, [string[]]$EmrTitles = $null) {
     $P = { param($v) [int][math]::Round($v * $sc) }
     $f = New-Object System.Windows.Forms.Form; $f.Text = (Get-AppFirstRunTitle); $f.StartPosition = 'CenterParent'
     $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.ShowInTaskbar = $false
-    $f.Font = New-Object System.Drawing.Font('Malgun Gothic', 10); $f.ClientSize = New-Object System.Drawing.Size((& $P 470), (& $P 300))
+    $f.Font = New-Object System.Drawing.Font('Malgun Gothic', 10); $f.ClientSize = New-Object System.Drawing.Size((& $P 470), (& $P 324))
     $add = { param($c, $x, $y, $w, $h) $c.Location = New-Object System.Drawing.Point((& $P $x), (& $P $y)); $c.Size = New-Object System.Drawing.Size((& $P $w), (& $P $h)); $f.Controls.Add($c); $c }
     $head = & $add (New-Object System.Windows.Forms.Label) 16 14 440 26; $head.Text = '사용자를 선택해 주시고, 비밀번호를 입력해 주세요.'
     $head.Font = New-Object System.Drawing.Font('Malgun Gothic', 11, [System.Drawing.FontStyle]::Bold)
@@ -37,11 +46,11 @@ function New-FirstRunForm([string]$Root, $Cfg, [string[]]$EmrTitles = $null) {
     $tDept = & $add (New-Object System.Windows.Forms.TextBox) 206 93 246 26; $tDept.Text = $dept
     $l3 = & $add (New-Object System.Windows.Forms.Label) 16 136 180 24; $l3.Text = 'EMR 비밀번호'
     $tPw = & $add (New-Object System.Windows.Forms.TextBox) 206 133 246 26; $tPw.UseSystemPasswordChar = $true
-    $note = & $add (New-Object System.Windows.Forms.Label) 16 172 440 44; $note.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#6E7770')
-    $note.Text = '이 PC의 지금 Windows 사용자만 풀 수 있게 암호화해 저장합니다. 비워 두면 EMR에 직접 로그인합니다.'
-    $msg = & $add (New-Object System.Windows.Forms.Label) 16 218 440 24; $msg.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#B91C1C'); $msg.UseMnemonic = $false
-    $bSave = & $add (New-Object System.Windows.Forms.Button) 216 252 130 34; $bSave.Text = '저장하고 시작'
-    $bLater = & $add (New-Object System.Windows.Forms.Button) 352 252 100 34; $bLater.Text = '나중에'; $bLater.DialogResult = 'Cancel'
+    $note = & $add (New-Object System.Windows.Forms.Label) 16 172 440 66; $note.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#6E7770')
+    $note.Text = '이 PC의 지금 Windows 사용자만 풀 수 있게 암호화해 저장합니다. 비워 두면 EMR에 직접 로그인합니다. 여러 사람이 같은 Windows 계정을 쓰는 PC라면 비밀번호를 저장하지 마세요.'
+    $msg = & $add (New-Object System.Windows.Forms.Label) 16 242 440 24; $msg.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#B91C1C'); $msg.UseMnemonic = $false
+    $bSave = & $add (New-Object System.Windows.Forms.Button) 216 276 130 34; $bSave.Text = '저장하고 시작'
+    $bLater = & $add (New-Object System.Windows.Forms.Button) 352 276 100 34; $bLater.Text = '나중에'; $bLater.DialogResult = 'Cancel'
     $f.AcceptButton = $bSave; $f.CancelButton = $bLater
     [pscustomobject]@{ Form = $f; TxtName = $tName; TxtDept = $tDept; TxtPw = $tPw; BtnSave = $bSave; BtnLater = $bLater; LblMsg = $msg }
 }

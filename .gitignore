@@ -24,3 +24,17 @@ tools/cua-driver/*
 !tools/cua-driver/LICENSE
 !tools/cua-driver/THIRD_PARTY_NOTICES.md
 추후_수정사항.md
+# private kinds of files: tables, scans, archives, logs, protected secrets, backups (WP6)
+*.xlsx
+*.xls
+*.csv
+*.tsv
+*.jpg
+*.jpeg
+*.zip
+*.log
+*.dpapi
+*.bak
+# the hash list and source note of the cua-driver files are public (the files themselves are not)
+!tools/cua-driver/SHA256SUMS
+!tools/cua-driver/SOURCE.md

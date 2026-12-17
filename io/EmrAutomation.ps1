@@ -32,8 +32,31 @@ function Invoke-Cua($Cfg, [string]$Tool, $Params = @{}, [int]$TimeoutMs = 30000)
     if ($out.Trim().StartsWith('{')) { $out | ConvertFrom-Json } else { $out }
 }
 
+# The cua-driver files must be the ones the release was built with: tools\cua-driver\SHA256SUMS lists '<sha256>  <file name>' per line.
+# Hashing 100 MB is slow, so a file's result is remembered by its length and write time for the rest of the session.
+if (-not (Get-Variable CuaHashCount -Scope Script -ErrorAction SilentlyContinue)) { $script:CuaHashCount = 0 }
+if (-not (Get-Variable CuaHashCache -Scope Script -ErrorAction SilentlyContinue)) { $script:CuaHashCache = @{} }
+function Test-CuaDriverIntegrity([string]$Root) {
+    $dir = Join-Path $Root 'tools\cua-driver'; $list = Join-Path $dir 'SHA256SUMS'
+    if (-not (Test-Path -LiteralPath $list)) { return @{ Ok = $false; Problem = 'cua-driver hash list (SHA256SUMS) not found' } }
+    $bad = @()
+    foreach ($line in (Get-Content -LiteralPath $list -Encoding UTF8)) {
+        $m = [regex]::Match("$line", '^([0-9a-fA-F]{64})\s+(\S+)\s*$'); if (-not $m.Success) { continue }
+        $want = $m.Groups[1].Value.ToLower(); $name = $m.Groups[2].Value; $f = Join-Path $dir $name
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { $bad += $name; continue }
+        $fi = Get-Item -LiteralPath $f; $key = "$($fi.FullName)|$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)"
+        $got = $script:CuaHashCache[$key]
+        if (-not $got) { $got = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower(); $script:CuaHashCount++; $script:CuaHashCache[$key] = $got }
+        if ($got -ne $want) { $bad += $name }
+    }
+    if ($bad.Count) { return @{ Ok = $false; Problem = ('cua-driver files differ from the release: ' + ($bad -join ', ')) } }
+    @{ Ok = $true; Problem = '' }
+}
+
 function Initialize-CuaDaemon($Cfg) {
     if (-not (Test-Path $Cfg.CuaExe)) { throw (New-EmrError 'driver' "cua-driver not found: $($Cfg.CuaExe)") }
+    $ci = Test-CuaDriverIntegrity (Split-Path (Split-Path (Split-Path $Cfg.CuaExe -Parent) -Parent) -Parent)
+    if (-not $ci.Ok) { throw (New-EmrError 'driver' '화면 조작 도구 파일이 배포본과 다릅니다. 전체 zip으로 다시 설치하세요.') }
     if ((& $Cfg.CuaExe status 2>&1 | Out-String) -match 'daemon is running') { return }
     Start-Process $Cfg.CuaExe -ArgumentList 'serve' -WindowStyle Hidden
     for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 500; if ((& $Cfg.CuaExe status 2>&1 | Out-String) -match 'daemon is running') { return } }

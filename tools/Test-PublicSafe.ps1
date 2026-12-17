@@ -16,8 +16,13 @@ function Get-ForbiddenWords([string]$File) {
 # Line numbers (1-based) of the lines of $Bytes that contain a word; $null for binary content.
 function Find-ForbiddenLines([byte[]]$Bytes, [string[]]$Words) {
     if ($Bytes.Length -eq 0) { return @() }
-    foreach ($b in $Bytes) { if ($b -eq 0) { return $null } }
-    $text = [Text.Encoding]::UTF8.GetString($Bytes)
+    # UTF-16 text (BOM FF FE / FE FF) is full of NUL bytes: decode it instead of calling it binary
+    if ($Bytes.Length -ge 2 -and $Bytes[0] -eq 0xFF -and $Bytes[1] -eq 0xFE) { $text = [Text.Encoding]::Unicode.GetString($Bytes) }
+    elseif ($Bytes.Length -ge 2 -and $Bytes[0] -eq 0xFE -and $Bytes[1] -eq 0xFF) { $text = [Text.Encoding]::BigEndianUnicode.GetString($Bytes) }
+    else {
+        foreach ($b in $Bytes) { if ($b -eq 0) { return $null } }
+        $text = [Text.Encoding]::UTF8.GetString($Bytes)
+    }
     $hits = New-Object System.Collections.Generic.List[int]; $i = 0
     foreach ($line in ($text -split "`r?`n")) {
         $i++
@@ -45,8 +50,9 @@ function Test-PublicSafe([string]$Path, [string]$Forbidden, [switch]$UseGit) {
         } finally { $z.Dispose() }
         return $out.ToArray()
     }
-    $base = (Resolve-Path -LiteralPath $Path).Path.TrimEnd('\')
-    $files = if ($UseGit) {
+    $single = (Test-Path -LiteralPath $Path -PathType Leaf)   # one file (e.g. the release notes)
+    $base = if ($single) { Split-Path (Resolve-Path -LiteralPath $Path).Path -Parent } else { (Resolve-Path -LiteralPath $Path).Path.TrimEnd('\') }
+    $files = if ($single) { @(Split-Path $Path -Leaf) } elseif ($UseGit) {
         $oe = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8   # git prints UTF-8 paths
         Push-Location $base
         try { $raw = (git -c core.quotepath=false ls-files -co --exclude-standard -z | Out-String); if ($LASTEXITCODE -ne 0) { throw 'git ls-files failed (is the folder a git repository?)' }; @($raw -split [char]0 | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() -replace '/', '\' }) }

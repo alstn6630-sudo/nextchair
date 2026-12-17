@@ -30,16 +30,16 @@ function Remove-EmrCredential([string]$Root) { $p = Get-CredentialPath $Root; if
 # Dialog: password only (the login window already holds the user; the person is picked there, not typed). Returns $true when saved.
 function Show-EmrCredentialDialog([string]$Root) {
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = 'EMR 로그인 정보'; $f.Size = New-Object System.Drawing.Size(360, 215); $f.StartPosition = 'CenterParent'
+    $f.Text = 'EMR 로그인 정보'; $f.Size = New-Object System.Drawing.Size(360, 275); $f.StartPosition = 'CenterParent'
     $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $f.Font = New-Object System.Drawing.Font('Malgun Gothic', 10)
     $add = { param($c, $x, $y, $w, $h) $c.Location = New-Object System.Drawing.Point($x, $y); $c.Size = New-Object System.Drawing.Size($w, $h); $f.Controls.Add($c); $c }
     $l2 = & $add (New-Object System.Windows.Forms.Label) 16 22 80 24; $l2.Text = '비밀번호'
     $tPw = & $add (New-Object System.Windows.Forms.TextBox) 100 20 220 26; $tPw.UseSystemPasswordChar = $true
-    $note = & $add (New-Object System.Windows.Forms.Label) 16 56 310 60; $note.Text = '이 PC의 현재 Windows 사용자만 풀 수 있게 암호화해 저장합니다. EMR이 꺼져 있을 때 자동 로그인에 씁니다. (사용자 선택은 로그인 창에 저장된 사람 그대로 씁니다)'
-    $ok = & $add (New-Object System.Windows.Forms.Button) 16 125 100 30; $ok.Text = '저장'
-    $del = & $add (New-Object System.Windows.Forms.Button) 122 125 100 30; $del.Text = '저장 정보 삭제'
-    $cancel = & $add (New-Object System.Windows.Forms.Button) 228 125 92 30; $cancel.Text = '닫기'; $cancel.DialogResult = 'Cancel'
+    $note = & $add (New-Object System.Windows.Forms.Label) 16 56 310 120; $note.Text = '이 PC의 현재 Windows 사용자만 풀 수 있게 암호화해 저장합니다. EMR이 꺼져 있을 때 자동 로그인에 씁니다. (사용자 선택은 로그인 창에 저장된 사람 그대로 씁니다) 여러 사람이 같은 Windows 계정을 쓰는 PC라면 비밀번호를 저장하지 마세요.'
+    $ok = & $add (New-Object System.Windows.Forms.Button) 16 185 100 30; $ok.Text = '저장'
+    $del = & $add (New-Object System.Windows.Forms.Button) 122 185 100 30; $del.Text = '저장 정보 삭제'
+    $cancel = & $add (New-Object System.Windows.Forms.Button) 228 185 92 30; $cancel.Text = '닫기'; $cancel.DialogResult = 'Cancel'
     if (Get-EmrCredential $Root) { $note.Text = '저장된 비밀번호가 있습니다. 새로 입력하면 바뀝니다. ' + $note.Text }
     $ok.Add_Click({
         if (-not $tPw.Text) { [void][System.Windows.Forms.MessageBox]::Show('비밀번호를 입력하세요.'); return }
@@ -50,7 +50,8 @@ function Show-EmrCredentialDialog([string]$Root) {
     })
     $del.Add_Click({ Remove-EmrCredential $Root; $tPw.Text = ''; [void][System.Windows.Forms.MessageBox]::Show('저장된 로그인 정보를 삭제했습니다.') })
     $f.AcceptButton = $ok; $f.CancelButton = $cancel
-    ($f.ShowDialog() -eq 'OK')
+    $own = [System.Windows.Forms.Form]::ActiveForm
+    if ($own) { ($f.ShowDialog($own) -eq 'OK') } else { ($f.ShowDialog() -eq 'OK') }
 }
 
 Add-Type -ErrorAction SilentlyContinue @'
