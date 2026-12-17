@@ -83,6 +83,21 @@ function Test-Holiday([datetime]$Day, $Cfg) {
     return [bool]($Cfg.Holidays -and ($Cfg.Holidays -contains $key))
 }
 
+# Start of the afternoon: the first work block that starts at or after 12:00; 12:00 when there is none (a single all-day block).
+function Get-PmStart($Cfg) {
+    foreach ($b in @($Cfg.Work)) { $t = [timespan]::Parse([string]$b[0]); if ($t -ge [timespan]::FromHours(12)) { return $t } }
+    [timespan]::FromHours(12)
+}
+
+# The work block of a half day (0 = morning, 1 = afternoon) as @(start, end); with one block both halves are that block.
+function Get-WorkHalf($Cfg, [int]$Half) {
+    $w = @($Cfg.Work); $pm = Get-PmStart $Cfg
+    $am = @($w | Where-Object { [timespan]::Parse([string]$_[0]) -lt $pm })
+    $pmb = @($w | Where-Object { [timespan]::Parse([string]$_[0]) -ge $pm })
+    if ($Half -eq 1) { if ($pmb.Count) { return $pmb[0] } else { return $w[-1] } }
+    if ($am.Count) { return $am[0] } else { return $w[0] }
+}
+
 # Returns @{ Intervals=...; Reason=<null|'weekend'|'holiday'> }
 function Get-WorkingIntervals([datetime]$Day, $Cfg) {
     $d = $Day.Date
