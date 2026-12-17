@@ -8,7 +8,18 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 Initialize-UserConfig $root   # missing user files come from *.default.json; a leftover personal name is removed from columns.json
 [void](ConvertTo-ResidentListV2 $root)   # one-time: old doctors.json + caseTally.residents become one list (backed up first)
-$cfg = Import-SlotConfig $root
+# One window only: a second start would fight over the case files and the EMR (design D2).
+$script:InstanceMutex = New-Object System.Threading.Mutex($false, 'Local\nextchair-app')
+$script:InstanceOwned = $false
+try { $script:InstanceOwned = $script:InstanceMutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $script:InstanceOwned = $true }
+if (-not $script:InstanceOwned) { [void][System.Windows.Forms.MessageBox]::Show('넥스트체어가 이미 켜져 있습니다. 작업 표시줄에서 열려 있는 창을 확인하세요.', '넥스트체어'); exit 0 }
+try { $cfg = Import-SlotConfig $root }
+catch {
+    if ($_.Exception.Data['Kind'] -ne 'settings-broken') { [void][System.Windows.Forms.MessageBox]::Show('설정을 읽지 못해 시작하지 못했습니다. 같은 폴더의 logs\nextchair.log를 확인하세요.', '넥스트체어'); exit 1 }
+    $ans = [System.Windows.Forms.MessageBox]::Show("설정 파일을 읽을 수 없습니다.`r`n마지막으로 정상이던 설정으로 되돌릴까요?`r`n(망가진 파일은 config\backup에 보관합니다)", '넥스트체어', 'YesNo', 'Question')
+    if ($ans -ne 'Yes' -or -not (Restore-SettingsBackup $root)) { [void][System.Windows.Forms.MessageBox]::Show('설정을 되돌리지 못했습니다. config\settings.json을 지우면 처음 상태로 다시 시작합니다.', '넥스트체어'); exit 1 }
+    $cfg = Import-SlotConfig $root
+}
 $logDir = Join-Path $root 'logs'; New-Item -ItemType Directory -Force $logDir | Out-Null
 function Write-Log([string]$m) { Add-Content (Join-Path $logDir 'nextchair.log') ("{0:s} {1}" -f (Get-Date), $m) -Encoding UTF8 }   # steps/counts only, never patient data
 function Clear-Temp {   # only files this app created (rsv_*); never the project root or the watch folder
@@ -398,9 +409,7 @@ function Invoke-UpdateNow($rel) {
         $tmp = Join-Path $root 'temp\update'; $ap = Join-Path $tmp 'Update-Apply.ps1'
         Copy-Item (Join-Path $pk.Dir 'tools\Update-Apply.ps1') $ap -Force
         $note = ("$($rel.Notes)" -split '\r?\n' | Where-Object { $_.Trim() } | Select-Object -First 1)
-        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $ap + '"'), '-Root', ('"' + $root + '"'), '-NewDir', ('"' + $pk.Dir + '"'), '-WaitPid', $PID, '-OldVersion', $script:AppVersion, '-NewVersion', $rel.Version)
-        if ($pk.ToolsDir) { $argList += @('-ToolsDir', ('"' + $pk.ToolsDir + '"')) }
-        $argList += @('-Note', ('"' + (("$note" -replace '"', "'") -replace '\\+$', '') + '"'))
+        $argList = New-UpdateApplyArgs $ap $root $pk $PID $script:AppVersion $rel.Version $note
         Write-Log "update: applying $($script:AppVersion) -> $($rel.Version)"
         Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -WindowStyle Hidden
         $script:CaseCloseDone = $true; $form.Close()
@@ -443,6 +452,8 @@ try {
 }
 $form.Add_Shown({ if ($script:CaseView -and $cfg.CaseTally.autoStart -and $cfg.DoctorName) { if (Assert-KoreanOcr -Quiet) { [void](Start-CaseAuto) } else { Set-Status '※ 한국어 OCR이 없어 자동 읽기를 시작하지 않았습니다. [빈 시간 조회]를 누르면 설치 안내가 나옵니다.' } } })   # it was on when the program was last closed
 $form.Add_Shown({
+    Confirm-UpdateStarted $root $script:AppVersion   # the updater waits for this line; without it the old version is put back
+    $rb = Get-UpdateRollbackNotice $root $script:AppVersion; if ($rb) { Set-Status $rb }
     $done = Get-UpdateJustApplied $root $script:AppVersion; if ($done) { Set-Status "업데이트했습니다: $done" }   # once, after an update
     $form.BeginInvoke([Action]{ Start-UpdateCheck $false }) | Out-Null
 })
@@ -458,6 +469,6 @@ $form.Add_FormClosing({ param($s, $e)
     }
 })
 $form.Add_FormClosed({ if ($script:CaseView) { $script:CaseView.Timer.Stop() } })
-$form.Add_FormClosed({ $script:Last = $null; Clear-Timetable; Clear-Temp })
+$form.Add_FormClosed({ $script:Last = $null; Clear-Timetable; Clear-Temp; try { $script:InstanceMutex.ReleaseMutex() } catch {} })
 [void]$form.ShowDialog()
 
