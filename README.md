@@ -1,12 +1,14 @@
-﻿# 넥스트체어 NextChair 사용 안내
+# 넥스트체어 NextChair 사용 안내
 
 ## 1. 무엇을 하는 프로그램인가요
 EMR의 예약 화면을 직접 읽어, 기준 날짜부터 **평일 5일** 동안 진료 길이만큼 비어 있는 시작 가능 시각을 보여 줍니다.
 (월요일 시작이면 금요일까지, 목요일 시작이면 다음 주 수요일까지. 주말·공휴일 제외)
 
 ## 2. 설치와 실행 방법
-- 받는 곳: 이 저장소의 **Releases**. 처음 설치는 `nextchair-<버전>-full.zip` 하나만 받아 원하는 폴더에 풉니다(`nextchair` 폴더가 생깁니다). 별도 설치는 필요 없습니다(Windows 기본 PowerShell 사용).
-- 폴더의 `NextChair.cmd`를 더블클릭합니다.
+- 받는 곳: 이 저장소의 **Releases**. 처음 설치는 `nextchair-full.zip` 하나만 받아 원하는 폴더에 풉니다(`nextchair` 폴더가 생깁니다). 별도 설치는 필요 없습니다(Windows 기본 PowerShell 사용).
+- 폴더의 `NextChair.cmd`를 더블클릭합니다. 인터넷에서 받은 zip은 풀기 전에 zip 파일 우클릭 → 속성 → 아래쪽 '차단 해제'에 체크 → 확인을 한 뒤 푸세요(풀고 난 뒤에는 효과가 없습니다).
+- 필요한 환경: Windows 10 이상, 한국어 OCR, 화면 배율은 EMR이 보이는 100~150% 권장. 같은 Windows 계정을 여러 사람이 함께 쓰면 비밀번호·설정이 공유됩니다. OneDrive가 동기화하는 폴더(바탕화면·문서)에 두면 `data`·`logs`가 클라우드로 올라갈 수 있으니 동기화되지 않는 폴더를 쓰세요.
+- 프로그램은 한 번에 한 창만 켜집니다. 이미 켜져 있으면 안내만 뜨고 닫힙니다.
 - 이 PC에 **한국어 OCR**이 있어야 EMR 화면을 읽을 수 있습니다. 없으면 안내 창이 뜨고, 설치할 때까지 조회·자동 읽기는 시작하지 않습니다. (Windows 11: 설정 → 시간 및 언어 → 언어 및 지역 → 한국어 → 언어 옵션)
 - **처음 실행하면 '처음 설정' 창이 한 번 뜹니다.** 내 이름(EMR에 표시되는 그대로), 로그인 부서(기본 보철과), EMR 비밀번호를 넣고 [저장하고 시작]을 누릅니다.
   - EMR이 켜져 있으면 창 제목에서 로그인한 사람 이름을 읽어 이름 칸을 미리 채웁니다. 고칠 수 있습니다.
@@ -89,12 +91,16 @@ EMR의 예약 화면을 직접 읽어, 기준 날짜부터 **평일 5일** 동�
 - 로그 파일, 진단 정보 zip, 배포 zip, 깃허브 저장소에는 들어가지 않습니다.
 - 지우려면 `data` 폴더를 지웁니다.
 
-## 7. 업데이트
+## 7. 업데이트와 되돌리기
 - 프로그램을 켜면 창이 뜬 뒤 뒤에서 새 버전이 있는지 확인합니다(인터넷이 없거나 실패하면 조용히 넘어갑니다). 새 버전이 있으면 바뀐 점과 함께 [지금 업데이트] / [나중에]를 묻습니다. 직접 확인하려면 [설정 ▾] → '업데이트 확인'.
-- [지금 업데이트]: 케이스 자동 읽기가 켜져 있으면 EMR을 원래대로 되돌린 뒤 멈추고(되돌리지 못하면 업데이트하지 않습니다), 새 판을 받아 해시를 확인하고, 현재 판을 `backup\<버전>\`에 복사한 뒤 바꿔 다시 켭니다. 실패하면 백업으로 되돌립니다(`logs\update.log`). 백업은 최근 2개만 남깁니다.
+- [지금 업데이트]: 케이스 자동 읽기가 켜져 있으면 EMR을 원래대로 되돌린 뒤 멈추고(되돌리지 못하면 업데이트하지 않습니다), 새 판을 받아 해시(.sha256)를 확인하고, 현재 판을 `backup\<버전>_<날짜시각>\`에 복사한 뒤 바꿔 다시 켭니다. 백업은 현재 것과 완성된 최근 2개만 남깁니다.
+- 새 판이 3분 안에 켜지지 않으면(로그에 `started` 줄이 없으면) 자동으로 이전 판으로 되돌리고, 다음에 켤 때 한 번 알려 줍니다. 되돌린 버전은 다시 알려 주지 않습니다. 기록은 `logs\update.log`.
+- 업데이트 도중 컴퓨터가 꺼졌다면 `NextChair.cmd`가 다음 시작 때 스스로 이전 판으로 되돌립니다.
+- **수동 되돌리기**: 폴더의 `Restore-Previous.cmd`를 더블클릭하면 가장 최근의 완성된 백업으로 되돌립니다(확인을 먼저 묻습니다). 내 설정·`data`·`logs`는 건드리지 않습니다.
 - 내 설정·전공의 목록·진료 목록·로그인 정보·`data`·`logs`는 덮어쓰지 않습니다. 확인을 끄려면 `config\update.json`의 `check`를 `false`로.
+- 공휴일이 안 맞으면 `config\holidays.local.json`에 직접 추가·제외하세요(업데이트가 덮어쓰지 않습니다).
+- 전체 zip으로 새로 깔 때는 압축을 푼 뒤 **내 설정 폴더(`config`)와 `data`를 옛 폴더에서 복사**해 오세요. 인수인계 절차는 (개발자와 상의해 채울 부분).
 - 예전 날짜형 버전(2026.12.xx)을 쓰던 PC는 버전 숫자가 더 크게 보여 자동 업데이트 대상이 아닙니다. 새 zip으로 한 번 직접 바꿔 주세요.
-
 ## 7-1. 문제가 생겼을 때
 1. [설정 ▾] → '문제 보고…'를 누릅니다.
 2. 창에 보이는 내용을 확인하고 [바탕화면에 저장]을 누릅니다. 바탕화면에 `nextchair_진단_날짜.zip`이 생깁니다.
@@ -103,9 +109,10 @@ EMR의 예약 화면을 직접 읽어, 기준 날짜부터 **평일 5일** 동�
 - 깃허브 이슈 게시판은 공개되므로 진단 파일을 올리지 마세요.
 
 ## 8. 배포·시험 (개발자용)
-- 배포 파일: `powershell -File tools\Package.ps1 [-Version 1.0]` → `dist\`에 본체 `nextchair-<버전>.zip`(작음, 업데이트가 받는 것), 도구 `cua-driver-<도구버전>.zip`, 전체 `nextchair-<버전>-full.zip`과 각 `.sha256`. 사용자 설정·로그인 정보·`data`·`docs`는 들어가지 않습니다.
-- 릴리스: `tools\Release.ps1 -Version <버전> -NotesFile <파일>`은 시험 → 포장 → 공개 검사(`tools\Test-PublicSafe.ps1`, 금지어 목록은 저장소 밖)까지 하고 멈춥니다. `-Publish`를 붙여야 `gh release create`를 합니다.
-- 시험: `tests\*.Tests.ps1` 전부(`powershell -NoProfile -STA -File tests\<파일>`). 실제 환자 이름이 아닌 가짜 이름만 씁니다.
+- 릴리스는 서명하지 않고 `gh`도 쓰지 않습니다. 무결성은 `.sha256` 해시로만 확인합니다.
+- 순서: ① `ui\AppInfo.ps1`과 `tests\AppInfo.Tests.ps1`의 버전을 올린다 → ② 변경을 커밋한다 → ③ `powershell -File tools\Release.ps1 -Version 1.1.0 -NotesFile <파일>`: 형식·미커밋 검사 → 전체 시험 → 포장 → 공개 검사(`tools\Test-PublicSafe.ps1`, 금지어 목록은 저장소 밖 `..\nextchair-private\forbidden.txt`) 후 올릴 파일 목록을 출력하고 **멈춥니다**(올리지 않음) → ④ GitHub 웹의 'New release'에서 태그 `v1.1.0`으로 만들고 출력된 파일(`nextchair-<v>.zip`, `cua-driver-<t>.zip`, `nextchair-<v>-full.zip`, `nextchair-full.zip`과 각 `.sha256`)을 올린다.
+- 포장: `powershell -File tools\Package.ps1`은 `git ls-files`에 있는 파일만 담습니다(추적하지 않는 파일·`tests`·`docs`·설정·`data`·로그인 정보는 제외). cua-driver 실행 파일은 git 밖이라 `tools\cua-driver\SHA256SUMS`에 적힌 것만, 해시가 맞을 때만 담습니다. 모든 `.ps1`은 BOM이 있어야 하고 zip 안 파일 이름은 ASCII·`/` 구분입니다.
+- 업데이트 조건: 릴리스 노트에 `min-from: x.y.z` 한 줄이 있으면 그보다 낮은 버전은 자동 업데이트하지 않고 전체 zip을 안내합니다.
+- `worker\`: 다운로드 안내·오류 보고 Cloudflare Worker 코드(코드만 있고 배포는 따로 합니다. `worker\INSTALL.md`).
+- 시험: `powershell -NoProfile -STA -File tests\Run-All.ps1`(파일마다 새 프로세스로 전부 실행). 실제 환자 이름이 아닌 가짜 이름만 씁니다.
 - 시간표 데모(가짜 데이터, 배포 zip에는 빠짐): `powershell -STA -File tools\Show-TimetableDemo.ps1 [-OutDir 폴더] [-Scale 1.25]`
-- 케이스 집계 시험(보통 실행): `tests\CaseTally.Tests.ps1`, `tests\EmrDate.Tests.ps1`, `tests\AgentCursor.Tests.ps1`, `tests\CaseFlow.Tests.ps1`
-- 케이스 집계 시험(-STA로 실행): `tests\CaseWorker.Tests.ps1`, `tests\CaseView.Tests.ps1`

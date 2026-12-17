@@ -5,6 +5,6 @@ T 'title-owner'   (Get-AppTitle '가상의사') "넥스트체어 NextChair - 가
 T 'title-noowner' (Get-AppTitle '')         "넥스트체어 NextChair  (v$script:AppVersion)"
 T 'name-ko'       $script:AppNameKo '넥스트체어'
 T 'name-en'       $script:AppNameEn 'NextChair'
-T 'version-1.0.4' $script:AppVersion '1.0.4'
+T 'version-1.1.0' $script:AppVersion '1.1.0'
 T 'firstrun-title' (Get-AppFirstRunTitle) '넥스트체어 처음 설정'
 Complete-Tests
