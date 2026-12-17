@@ -172,40 +172,82 @@ function Test-EmrSameRow($A, $B) {
     $false
 }
 
+# Same row with certainty: same times and the same patient number (both valid), or the same name (both read, numbers not both valid).
+function Test-EmrStrongSame($A, $B) {
+    if ($A.Start -ne $B.Start -or $A.End -ne $B.End) { return $false }
+    if ((Test-EmrPtNoValid $A.PtNo) -and (Test-EmrPtNoValid $B.PtNo)) { return ($A.PtNo -eq $B.PtNo) }
+    $okName = { param($n) $n -and $n -ne '(판독 불가)' }
+    ((& $okName $A.Name) -and (& $okName $B.Name) -and $A.Name -eq $B.Name)
+}
+
 # Adds a page's rows to the rows read so far; each earlier row absorbs at most one repeated row (two patients at the same time both stay).
+# Two steps: certain matches first, then the unreadable rows among what is left (so an unreadable row cannot take another patient's repeat).
+# An unreadable earlier row that meets its readable repeat is filled in (name, number, plan, memo, clinic) instead of being dropped.
 function Merge-EmrPageRows($Acc, $PageRows) {
-    $acc = @($Acc); $out = New-Object System.Collections.ArrayList; foreach ($a in $acc) { [void]$out.Add($a) }
-    $used = @{}
-    foreach ($r in @($PageRows)) {
+    $acc = @($Acc); $new = @($PageRows); $out = New-Object System.Collections.ArrayList; foreach ($a in $acc) { [void]$out.Add($a) }
+    $used = @{}; $done = @{}
+    $absorb = {
+        param($i, $r)
+        $p = $acc[$i]
+        foreach ($f in 'Dept') { $pd = $p.PSObject.Properties[$f]; $rd = $r.PSObject.Properties[$f]; if ($pd -and $rd -and -not $pd.Value -and $rd.Value) { $pd.Value = $rd.Value } }
+        $unread = (-not (Test-EmrPtNoValid $p.PtNo)) -and (-not $p.Name -or $p.Name -eq '(판독 불가)')
+        if ($unread -and ((Test-EmrPtNoValid $r.PtNo) -or ($r.Name -and $r.Name -ne '(판독 불가)'))) {
+            foreach ($f in 'Name', 'PtNo', 'Plan', 'Memo') { $pd = $p.PSObject.Properties[$f]; $rd = $r.PSObject.Properties[$f]; if ($pd -and $rd) { $pd.Value = $rd.Value } }
+        }
+    }
+    for ($n = 0; $n -lt $new.Count; $n++) {
+        for ($i = 0; $i -lt $acc.Count; $i++) { if (-not $used[$i] -and (Test-EmrStrongSame $acc[$i] $new[$n])) { $used[$i] = $true; $done[$n] = $true; & $absorb $i $new[$n]; break } }
+    }
+    for ($n = 0; $n -lt $new.Count; $n++) {
+        if ($done[$n]) { continue }
         $hit = -1
-        for ($i = 0; $i -lt $acc.Count -and $hit -lt 0; $i++) { if (-not $used[$i] -and (Test-EmrSameRow $acc[$i] $r)) { $hit = $i } }
-        if ($hit -ge 0) {
-            $used[$hit] = $true
-            $pd = $acc[$hit].PSObject.Properties['Dept']; $rd = $r.PSObject.Properties['Dept']   # a repeat that has the clinic fills in a row first seen cut off at the page edge
-            if ($pd -and $rd -and -not $pd.Value -and $rd.Value) { $pd.Value = $rd.Value }
-        } else { [void]$out.Add($r) }
+        for ($i = 0; $i -lt $acc.Count -and $hit -lt 0; $i++) { if (-not $used[$i] -and (Test-EmrSameRow $acc[$i] $new[$n])) { $hit = $i } }
+        if ($hit -ge 0) { $used[$hit] = $true; & $absorb $hit $new[$n] } else { [void]$out.Add($new[$n]) }
     }
     $out.ToArray()   # callers wrap in @()
 }
+# Signature of the first page of the day last read: a search that did not refresh the grid shows the previous day's rows again.
+$script:EmrLastDaySig = ''
 
 # Reads the patient times of the day already searched and shown (grid fully loaded or loading).
-function Read-EmrDayFast($H, [datetime]$Day) {
+function Read-EmrDayFast($H, [datetime]$Day, [scriptblock]$Log = { param($m) }) {
     Start-Sleep -Milliseconds 500
     [void][GridScroll]::ToTop($H.Form); Start-Sleep -Milliseconds 300
-    $all = @(); $prevKey = $null
-    for ($page = 0; $page -lt 8; $page++) {
+    $readPage = {
+        param([int]$page, [bool]$more)
         $bmp = Get-WindowBitmap $H.Form; $res = $null
         for ($try = 0; $try -lt 3 -and $null -eq $res; $try++) {
             if ($try -gt 0) { Start-Sleep -Milliseconds 700; $bmp.Dispose(); $bmp = Get-WindowBitmap $H.Form }
-            try { $res = Read-DailyTimes $bmp ($page -lt 7) } catch { if ($try -eq 2) { $bmp.Dispose(); throw } }
+            try { $res = Read-DailyTimes $bmp $more } catch { if ($try -eq 2) { $bmp.Dispose(); throw } }
         }
         $txt = Read-DailyRowText $bmp $res   # same bitmap; never throws; patient text stays in memory
         $bmp.Dispose()
         $times = @($res.Rows)
-        $pageRows = @(for ($i = 0; $i -lt $times.Count; $i++) { $x = $txt.Rows[$i]; [pscustomobject]@{ Start = $times[$i].Start; End = $times[$i].End; Y = $times[$i].Y; Page = $page; Name = $x.Name; PtNo = $x.PtNo; Dept = $x.Dept; Plan = $x.Plan; Memo = $x.Memo } })
-        $key = ($times | ForEach-Object { "$($_.Start)-$($_.End)" }) -join ','
-        if ($page -gt 0 -and $key -eq $prevKey) { break }
-        $all = @(Merge-EmrPageRows $all $pageRows)   # pages overlap; two patients at the same time both stay
+        $rows = @(for ($i = 0; $i -lt $times.Count; $i++) { $x = $txt.Rows[$i]; [pscustomobject]@{ Start = $times[$i].Start; End = $times[$i].End; Y = $times[$i].Y; Page = $page; Name = $x.Name; PtNo = $x.PtNo; Dept = $x.Dept; Plan = $x.Plan; Memo = $x.Memo } })
+        @{ Res = $res; Rows = $rows; Key = (($times | ForEach-Object { "$($_.Start)-$($_.End)" }) -join ',') }
+    }
+    $all = @(); $prevKey = $null; $stuck = 0
+    for ($page = 0; $page -lt 8; $page++) {
+        $pg = & $readPage $page ($page -lt 7)
+        if ($page -eq 0 -and $script:EmrLastDaySig) {
+            # the grid may still show the previous day: look again (1 s apart, 3 times), then search once more, then accept
+            for ($again = 0; $again -lt 3 -and -not (Test-GridChanged $script:EmrLastDaySig (Get-GridSignature $pg.Rows)); $again++) { Start-Sleep -Milliseconds 1000; $pg = & $readPage 0 $true }
+            if (-not (Test-GridChanged $script:EmrLastDaySig (Get-GridSignature $pg.Rows))) {
+                [void](Invoke-EmrFastSearch $H); Start-Sleep -Milliseconds 1000; $pg = & $readPage 0 $true
+                if (-not (Test-GridChanged $script:EmrLastDaySig (Get-GridSignature $pg.Rows))) { $null = & $Log 'day-same-as-prev' }
+            }
+        }
+        if ($page -eq 0) { $script:EmrLastDaySig = Get-GridSignature $pg.Rows }
+        $res = $pg.Res; $key = $pg.Key
+        if ($page -gt 0 -and $key -eq $prevKey) {
+            $verdict = if ($res.PSObject.Properties['BmpHeight']) { Get-ScrollVerdict $prevKey $key ([double]$res.LastBandBottom) ([double]$res.BmpHeight) ([double]$res.RowH) } else { 'end' }
+            if ($verdict -eq 'stuck') {
+                if ($stuck -ge 1) { throw (New-EmrError 'ocr' 'The patient list could not be scrolled to its end.') }
+                $stuck++; [void][GridScroll]::Page($H.Form); Start-Sleep -Milliseconds 700; continue
+            }
+            break
+        }
+        $all = @(Merge-EmrPageRows $all $pg.Rows)   # pages overlap; two patients at the same time both stay
         $prevKey = $key
         [void][GridScroll]::Page($H.Form); Start-Sleep -Milliseconds 350
         if ($page -eq 7) { throw (New-EmrError 'ocr' 'The patient list is longer than 8 screens; not read.') }
@@ -215,7 +257,6 @@ function Read-EmrDayFast($H, [datetime]$Day) {
     if ($all.Count -eq 0) { throw (New-EmrError 'ocr' 'No appointment rows could be read although the EMR showed data.') }
     @($all | ForEach-Object { New-Busy ($Day.Date + $_.Start) ($Day.Date + $_.End) 'appt' -Name $_.Name -PtNo $_.PtNo -Plan $_.Plan -Memo $_.Memo -Clinic $_.Dept })
 }
-
 # Stage 2: patient times for each non-skipped day.
 function Read-EmrRange($Cfg, [datetime]$Start, [datetime]$End, [scriptblock]$SkipDay = { param($d) $false }, [scriptblock]$Log = { param($m) }, [scriptblock]$OnDay = $null) {
     Initialize-CuaDaemon $Cfg
@@ -225,13 +266,14 @@ function Read-EmrRange($Cfg, [datetime]$Start, [datetime]$End, [scriptblock]$Ski
         [void](Initialize-EmrDoctorScreen $Cfg $scr $st)   # records the user's settings before changing them
         $H = Add-EmrClickHook (Get-EmrFastHandles $Cfg $scr)
         $orig = Get-EmrFastDate $H
+        $script:EmrLastDaySig = ''
         for ($d = $Start.Date; $d -le $End.Date; $d = $d.AddDays(1)) {
             if (& $SkipDay $d) { continue }
             $null = & $Log ('day ' + $d.ToString('MM-dd'))
             $empty = Move-EmrDate $H $d
             if (-not $empty) { $empty = Invoke-EmrFastSearch $H }
-            if ($empty) { $emptyDays++; if ($OnDay) { $null = & $OnDay $d @() }; continue }
-            $dayBlocks = @(Read-EmrDayFast $H $d); $blocks += $dayBlocks
+            if ($empty) { $script:EmrLastDaySig = ''; $emptyDays++; if ($OnDay) { $null = & $OnDay $d @() }; continue }
+            $dayBlocks = @(Read-EmrDayFast $H $d $Log); $blocks += $dayBlocks
             $ts = Get-TextReadStats $dayBlocks; $tr += $ts.Rows; $tu += $ts.Unread   # not $st: that holds the user's settings to restore
             if ($OnDay) { $null = & $OnDay $d $dayBlocks }
         }

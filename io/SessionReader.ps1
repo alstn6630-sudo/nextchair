@@ -54,7 +54,7 @@ function Read-ScheduleRow([System.Drawing.Bitmap]$Bmp, [string]$Doctor) {
     foreach ($sc in 2, 3, 1) {
         $crop = Get-CropScaled $Bmp 0 0 $Bmp.Width $band $sc
         try { $ws = @(Invoke-OcrBitmap $crop | ForEach-Object { [pscustomobject]@{ Text = $_.Text; X = $_.X / $sc; Y = $_.Y / $sc; W = $_.W / $sc; H = $_.H / $sc } }) } finally { $crop.Dispose() }
-        $hit = @($ws | Where-Object { $_.Y -gt 55 -and ($_.Text -eq $Doctor -or ($Doctor.Length -ge 3 -and $_.Text -like ('*' + $Doctor.Substring(1) + '*'))) } | Sort-Object X -Descending | Select-Object -First 1)
+        $hit = @(Select-DoctorHeaderWord $ws $Doctor | Where-Object { $_ })
         if ($hit.Count -eq 1) { $hdr = $hit[0]; break }
     }
     if (-not $hdr) { throw (New-EmrScreenError "doctor column '$Doctor' not found on the department screen") }

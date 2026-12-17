@@ -144,7 +144,7 @@ function Test-OcrPassPlausible($Pairs) {
     foreach ($p in $pp) {
         $s = [timespan]$p.Start; $e = [timespan]$p.End
         if ($e -le $s -or $s -lt $prev -or ($s.Minutes % 5) -ne 0 -or ($e.Minutes % 5) -ne 0) { return $false }
-        if ($s.TotalHours -lt 6 -or $e.TotalHours -gt 22 -or ($e - $s).TotalHours -gt 4) { return $false }
+        if ($s.TotalHours -lt 6 -or $e.TotalHours -gt 22 -or ($e - $s).TotalHours -gt 16) { return $false }
         $prev = $s
     }
     $true
@@ -178,6 +178,7 @@ function Read-DailyTimes([System.Drawing.Bitmap]$Bmp, [bool]$AllowPartialBottom 
     }
     $header = $best
     $y0 = [int]($hs[0].Y + $hs[0].H + 2); $h = $Bmp.Height - $y0   # just under the first header line: the first data row must stay inside the crop
+    $flat = ConvertTo-FlatGridBitmap $Bmp $x0 $x1   # the selected row (coloured background) becomes black on white: OCR and the line count see it like any row
     $passes = @(); $scs = @()
     $keys = @()
     # Passes that are not believable (empty, end before start such as 09:30-00:00, off-grid ...) never count: their key is unique.
@@ -186,9 +187,9 @@ function Read-DailyTimes([System.Drawing.Bitmap]$Bmp, [bool]$AllowPartialBottom 
     $win = -1
     # crop only down to the last dark text line (a short list leaves a tall white area that large-scale OCR reads as nothing)
     $hText = $h
-    for ($yy = $Bmp.Height - 1; $yy -gt $y0; $yy--) { $dk = $false; for ($xx = $x0; $xx -lt $x1; $xx++) { $q = $Bmp.GetPixel($xx, $yy); if ($q.R -lt 100 -and $q.G -lt 100 -and $q.B -lt 100) { $dk = $true; break } }; if ($dk) { $hText = [int][math]::Min($h, $yy - $y0 + 3 * $hs[0].H); break } }
+    for ($yy = $Bmp.Height - 1; $yy -gt $y0; $yy--) { $dk = $false; for ($xx = $x0; $xx -lt $x1; $xx++) { $q = $flat.GetPixel($xx, $yy); if (Test-InkPixel $q) { $dk = $true; break } }; if ($dk) { $hText = [int][math]::Min($h, $yy - $y0 + 3 * $hs[0].H); break } }
     foreach ($sc in 4, 3, 6, 5, 2) {
-        $crop = Get-CropScaled $Bmp $x0 $y0 ($x1 - $x0) $hText $sc
+        $crop = Get-CropScaled $flat $x0 $y0 ($x1 - $x0) $hText $sc
         try { $pp = @(ConvertFrom-OcrTimeWords (Invoke-OcrBitmap $crop)) } catch { $pp = @() } finally { $crop.Dispose() }
         $k = (($pp | ForEach-Object { "$($_.Start)-$($_.End)" }) -join ',')
         $passes += , $pp; $scs += $sc; $keys += $(if (Test-OcrPassPlausible $pp) { $k } else { "!$sc|$k" })
@@ -208,22 +209,19 @@ function Read-DailyTimes([System.Drawing.Bitmap]$Bmp, [bool]$AllowPartialBottom 
         if ($e -le $s) { throw (New-EmrScreenError 'unreadable time pair') }
         if ($s -lt $prev) { throw (New-EmrScreenError 'start times are not ascending (misread or unexpected sort)') }
         if (($s.Minutes % 5) -ne 0 -or ($e.Minutes % 5) -ne 0) { throw (New-EmrScreenError 'time not on the 5-minute grid (misread)') }
-        if ($s.TotalHours -lt 6 -or $e.TotalHours -gt 22 -or ($e - $s).TotalHours -gt 4) { throw (New-EmrScreenError 'implausible time range (misread)') }
+        if ($s.TotalHours -lt 6 -or $e.TotalHours -gt 22 -or ($e - $s).TotalHours -gt 16) { throw (New-EmrScreenError 'implausible time range (misread)') }
         $prev = $s
     }
     # row count cross-check: every dark text line in the time columns must have produced a pair (a dropped row would show as free)
-    $yb = [int]($hs[0].Y + 2 * $hs[0].H + 2); $bands = 0; $run = 0
-    for ($yy = $yb; $yy -lt $Bmp.Height; $yy++) {
-        $dark = $false
-        for ($xx = $x0; $xx -lt $x1; $xx++) { $q = $Bmp.GetPixel($xx, $yy); if ($q.R -lt 100 -and $q.G -lt 100 -and $q.B -lt 100) { $dark = $true; break } }
-        if ($dark) { $run++ } else { if ($run -ge 3) { $bands++ }; $run = 0 }
-    }
-    if ($run -ge 3) { $bands++ }
+    $yb = [int]($hs[0].Y + 2 * $hs[0].H + 2)
+    $bandList = @(Get-TextBands $flat $x0 $x1 $yb)
+    $pairYs = @($passes[0] | ForEach-Object { $y0 + ($_.Y + $_.H / 2) / $scWin })
+    $cnt = Test-RowCountMatch $bandList $pairYs $Bmp.Height ([math]::Max(12, 2 * $hs[0].H)) $AllowPartialBottom
     $pairs = @($passes[0]).Count
-    $tol = if ($AllowPartialBottom) { 1 } else { 0 }
-    if ($bands - $pairs -gt $tol) { throw (New-EmrScreenError "row count mismatch (text lines $bands, times read $pairs)") }
+    $flat.Dispose()
+    if (-not $cnt.Ok) { throw (New-EmrScreenError "row count mismatch (text lines $($bandList.Count), times read $pairs)") }
     # Rows.Y = centre of the row text in bitmap coordinates (used to attach the other columns of the same row)
-    [pscustomobject]@{ Rows = @($passes[0] | ForEach-Object { [pscustomobject]@{ Start = [timespan]$_.Start; End = [timespan]$_.End; Y = $y0 + ($_.Y + $_.H / 2) / $scWin } }); Header = $header; TimeX0 = $x0; TimeX1 = $x1; Y0 = $y0; HeaderH = $hs[0].H }
+    [pscustomobject]@{ Rows = @($passes[0] | ForEach-Object { [pscustomobject]@{ Start = [timespan]$_.Start; End = [timespan]$_.End; Y = $y0 + ($_.Y + $_.H / 2) / $scWin } }); Header = $header; TimeX0 = $x0; TimeX1 = $x1; Y0 = $y0; HeaderH = $hs[0].H; LastBandBottom = $(if ($bandList.Count) { [double]$bandList[$bandList.Count - 1].Bottom } else { 0.0 }); BmpHeight = $Bmp.Height; RowH = [math]::Max(12, 2 * $hs[0].H) }
 }
 
 # --- Extra text columns of the doctor-screen grid (patient name / number / treatment plan / memo). Memory only. ---
@@ -351,4 +349,83 @@ function Read-DailyRowText([System.Drawing.Bitmap]$Bmp, $Res) {
 function Get-TextReadStats($Blocks) {
     $a = @($Blocks | Where-Object { $_.Kind -eq 'appt' })
     @{ Rows = $a.Count; Unread = @($a | Where-Object { $_.Name -eq '(판독 불가)' -or $_.PtNo -eq '(판독 불가)' }).Count }
+}
+# ---- Pure helpers for reading the grid (WP2a). Tested with synthetic bitmaps in tests\GridRead.Tests.ps1. ----
+
+# Dark text: the old rule (all channels < 100) plus dark saturated colours (red / blue text): brightness < 150 and max-min > 80.
+function Test-InkPixel($Color) {
+    $r = [int]$Color.R; $g = [int]$Color.G; $b = [int]$Color.B
+    if ($r -lt 100 -and $g -lt 100 -and $b -lt 100) { return $true }
+    $mx = [math]::Max($r, [math]::Max($g, $b)); $mn = [math]::Min($r, [math]::Min($g, $b))
+    (($r + $g + $b) / 3 -lt 150) -and (($mx - $mn) -gt 80)
+}
+
+# Text lines of the columns X0..X1 below YStart: @{ Top; Bottom } for every run of at least 3 pixel rows that contain ink.
+function Get-TextBands([System.Drawing.Bitmap]$Bmp, [int]$X0, [int]$X1, [int]$YStart) {
+    $out = @(); $run = 0; $top = 0
+    for ($yy = [math]::Max(0, $YStart); $yy -lt $Bmp.Height; $yy++) {
+        $dark = $false
+        for ($xx = $X0; $xx -lt [math]::Min($X1, $Bmp.Width); $xx++) { if (Test-InkPixel $Bmp.GetPixel($xx, $yy)) { $dark = $true; break } }
+        if ($dark) { if ($run -eq 0) { $top = $yy }; $run++ }
+        else { if ($run -ge 3) { $out += @{ Top = $top; Bottom = $yy - 1 } }; $run = 0 }
+    }
+    if ($run -ge 3) { $out += @{ Top = $top; Bottom = $Bmp.Height - 1 } }
+    $out
+}
+
+# A copy where a selected row (half or more of the width in one saturated colour) is white with black text, so OCR and the band count read it like any row.
+function ConvertTo-FlatGridBitmap([System.Drawing.Bitmap]$Bmp, [int]$X0, [int]$X1) {
+    $copy = New-Object System.Drawing.Bitmap $Bmp
+    $x1 = [math]::Min($X1, $Bmp.Width); $w = $x1 - $X0; if ($w -le 0) { return $copy }
+    for ($yy = 0; $yy -lt $Bmp.Height; $yy++) {
+        $s3 = $false; foreach ($sx in ($X0 + 3), [int](($X0 + $x1) / 2), ($x1 - 4)) { $q3 = $Bmp.GetPixel([math]::Max(0, [math]::Min($Bmp.Width - 1, $sx)), $yy); if (([math]::Max($q3.R, [math]::Max($q3.G, $q3.B)) - [math]::Min($q3.R, [math]::Min($q3.G, $q3.B))) -ge 60) { $s3 = $true } }
+        if (-not $s3) { continue }
+        $cnt = @{}; $best = $null; $bestN = 0
+        for ($xx = $X0; $xx -lt $x1; $xx += 2) {
+            $c = $Bmp.GetPixel($xx, $yy); if (([math]::Max($c.R, [math]::Max($c.G, $c.B)) - [math]::Min($c.R, [math]::Min($c.G, $c.B))) -lt 60) { continue }
+            $k = '{0}.{1}.{2}' -f ($c.R -shr 4), ($c.G -shr 4), ($c.B -shr 4); $cnt[$k] = 1 + [int]$cnt[$k]
+            if ($cnt[$k] -gt $bestN) { $bestN = $cnt[$k]; $best = $c }
+        }
+        if ($bestN * 2 -lt $w * 0.5) { continue }
+        for ($xx = $X0; $xx -lt $x1; $xx++) {
+            $c = $Bmp.GetPixel($xx, $yy)
+            $near = ([math]::Abs($c.R - $best.R) -lt 48 -and [math]::Abs($c.G - $best.G) -lt 48 -and [math]::Abs($c.B - $best.B) -lt 48)
+            $copy.SetPixel($xx, $yy, $(if ($near) { [System.Drawing.Color]::White } else { [System.Drawing.Color]::Black }))
+        }
+    }
+    , $copy
+}
+
+# Does every text band have a time pair? Pairs sit at PairCenterYs. A band without a pair is only allowed when it is the last band, touches the
+# bottom of the picture (within RowH) and the caller allows a cut-off last row; a missing middle band always fails.
+function Test-RowCountMatch($Bands, $PairCenterYs, [int]$BmpHeight, [double]$RowH, [bool]$AllowPartialBottom) {
+    $missing = @(); $ys = @($PairCenterYs)
+    foreach ($bd in @($Bands)) { if (-not @($ys | Where-Object { $_ -ge $bd.Top - 3 -and $_ -le $bd.Bottom + 3 }).Count) { $missing += , $bd } }
+    if ($missing.Count -eq 0) { return @{ Ok = $true; Missing = @() } }
+    $all = @($Bands); $last = $all[$all.Count - 1]
+    if ($AllowPartialBottom -and $missing.Count -eq 1 -and $missing[0].Top -eq $last.Top -and ($BmpHeight - $last.Bottom) -le $RowH) { return @{ Ok = $true; Missing = $missing } }
+    @{ Ok = $false; Missing = $missing }
+}
+
+# Same page after a page-down? 'moved' = the rows changed; 'end' = the same and the list stops short of the grid bottom; 'stuck' = the same but the last line touches the bottom (the scroll did not take).
+function Get-ScrollVerdict([string]$PrevKey, [string]$CurKey, [double]$LastBandBottom, [double]$GridBottom, [double]$RowH) {
+    if ($PrevKey -ne $CurKey) { return 'moved' }
+    if ($GridBottom - $LastBandBottom -le $RowH) { return 'stuck' }
+    'end'
+}
+
+# First three rows (time, number, name) as one string: tells whether the grid still shows the previous day.
+function Get-GridSignature($Rows) { (@($Rows) | Select-Object -First 3 | ForEach-Object { '{0}|{1}|{2}' -f $_.Start, $_.PtNo, $_.Name }) -join ';' }
+function Test-GridChanged([string]$Prev, [string]$Cur) { $Prev -ne $Cur }
+
+# Header word of one doctor: an exact match first. A partial match (the name plus OCR noise) counts only when it is the single candidate
+# and has a different length (a same-length partial match is another doctor's name). $null otherwise.
+function Select-DoctorHeaderWord($Words, [string]$Doctor) {
+    $ws = @($Words | Where-Object { $_.Y -gt 55 })
+    $exact = @($ws | Where-Object { $_.Text -eq $Doctor } | Sort-Object X -Descending | Select-Object -First 1)
+    if ($exact.Count -eq 1) { return $exact[0] }
+    if ($Doctor.Length -lt 3) { return $null }
+    $part = @($ws | Where-Object { $_.Text -like ('*' + $Doctor.Substring(1) + '*') })
+    if ($part.Count -eq 1 -and $part[0].Text.Length -ne $Doctor.Length) { return $part[0] }
+    $null
 }
