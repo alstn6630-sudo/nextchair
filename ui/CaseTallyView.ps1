@@ -256,11 +256,11 @@ function Show-CaseRangeDialog {
 # ---- residents (user 2026-12-08): the tally is for one resident at a time, from that resident's training start ----
 # settings.json caseTally: yearStarts {"1","2","3"}, ownerYear (the PC owner), residents [{name, year}] (others), selected.
 # The PC owner is always first and cannot be removed; their name is emr.doctorName.
-$script:CaseYearDefaults = @{ '1' = '2026-03-02'; '2' = '2025-03-01'; '3' = '2024-03-01' }
+$script:CaseOldFixedYearStarts = @{ '1' = '2026-03-02'; '2' = '2025-03-01'; '3' = '2024-03-01' }   # the 1.0.x built-in values: treated as 'not set by the user'
 
 function Get-CaseYearStart($Cfg, [int]$Year) {
     $ys = $Cfg.CaseTally.yearStarts
-    $v = if ($ys -and $ys."$Year") { "$($ys."$Year")" } else { $script:CaseYearDefaults["$Year"] }
+    $v = if ($ys -and $ys."$Year" -and "$($ys."$Year")" -ne $script:CaseOldFixedYearStarts["$Year"]) { "$($ys."$Year")" } else { ConvertTo-CaseDateText (Get-CaseYearDefaults (Get-Date))["$Year"] }
     ConvertFrom-CaseDateText $v
 }
 
@@ -269,7 +269,7 @@ function Get-CaseOwnerYear($Cfg) {
     if ($y -ge 1 -and $y -le 3) { return $y }
     $s = ConvertFrom-CaseDateText "$($Cfg.CaseTally.startDate)"   # older settings: the year whose start matches startDate
     foreach ($k in 1..3) { if ((Get-CaseYearStart $Cfg $k) -eq $s) { return $k } }
-    $ay = (Get-Date).Year - $(if ((Get-Date).Month -lt 3) { 1 } else { 0 })   # academic year starts in March
+    $ay = (Get-CaseYearDefaults (Get-Date))['1'].Year
     [math]::Max(1, [math]::Min(3, $ay - $s.Year + 1))
 }
 

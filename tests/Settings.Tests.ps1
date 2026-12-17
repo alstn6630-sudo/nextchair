@@ -90,4 +90,29 @@ T 'doctors-broken-save-blocked-without-backup' @($threw, (Get-Content (Join-Path
 Remove-Item $bk -Force
 Save-ResidentList $r9 @([pscustomobject]@{ Name = '가상C'; Year = 1 }) ''
 T 'doctors-broken-save-after-backup' @((Import-ResidentList $r9).Doctors[0].Name, @(Get-ChildItem (Join-Path $r9 'config\backup') -Filter 'doctors.broken.*.json').Count) @('가상C', 1)
+
+# --- case rules (WP3) ---
+foreach ($f in 'io\EmrAutomation.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1') { . (Join-Path $root $f) }
+$y = Get-CaseYearDefaults ([datetime]'2027-04-10')
+T 'year-defaults-2027-04' @(1..3 | ForEach-Object { $y["$_"].ToString('yyyy-MM-dd') }) @('2027-03-01', '2026-03-01', '2025-03-01')
+$y = Get-CaseYearDefaults ([datetime]'2027-02-10')
+T 'year-defaults-2027-02' @(1..3 | ForEach-Object { $y["$_"].ToString('yyyy-MM-dd') }) @('2026-03-01', '2025-03-01', '2024-03-01')
+$cfgY = [pscustomobject]@{ CaseTally = [pscustomobject]@{ yearCheckedFor = '2026' } }
+T 'year-notice' @((Get-YearCheckNotice $cfgY ([datetime]'2027-03-05')), (Get-YearCheckNotice $cfgY ([datetime]'2026-12-01')), (Get-YearCheckNotice $cfgY ([datetime]'2027-02-01'))) @('새 학년도입니다. 전공의 연차를 확인하세요.', '', '')
+$cfgW = [pscustomobject]@{ Weekdays = @(1, 2, 3, 4, 5); Holidays = @(); HolidayAdd = @(); HolidayRemove = @() }
+$today = [datetime]'2027-03-31'; $d0 = [datetime]'2027-03-01'   # Monday
+function Pend($fails, $ageDays) { $days = @{ '2027-03-01' = [pscustomobject]@{ Status = 'failed'; Fails = $fails; ReadAt = $today.AddDays(-$ageDays) } }; @(Get-CasePendingDays $days $d0 $today $cfgW | Where-Object { $_ -eq $d0 }).Count }
+T 'case-failed-retry-after-7days' @((Pend 2 8), (Pend 2 3), (Pend 1 0)) @(1, 0, 1)
+T 'case-failed-stop-at-5' @((Pend 5 30), (Pend 4 30)) @(0, 1)
+# store maintenance: over 1 MB and mostly garbage -> backup + compress
+$sr = Join-Path ([IO.Path]::GetTempPath()) ('nct_' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $sr | Out-Null
+T 'store-maintenance-small-skipped' (Invoke-CaseStoreMaintenance $sr) $false
+$p = Get-CaseStorePath $sr; $at = [datetime]'2027-03-02T10:00:00'; $blk = New-Busy ([datetime]'2027-03-01 09:00') ([datetime]'2027-03-01 09:30') 'appt' -Name 'ZZ가상' -PtNo '99000001' -Plan 'prep'
+[void](Add-CaseDay $sr 'ZZ의사' ([datetime]'2027-03-01') @($blk) $false $at)
+[void](Add-CaseDay $sr 'ZZ의사' ([datetime]'2027-03-01') @($blk) $false $at.AddMinutes(5))   # the first stamp's lines are now garbage
+$pad = 'x' * 1000; $lines = 1..1200 | ForEach-Object { "ZZ의사`t2027-03-01`t09:00`t99000001`tZZ가상`t$pad`t2027-03-02T10:00:00`t" }
+Write-CaseLines $p.Cases $script:CaseCasesHeader ([string[]]$lines)
+$r = Invoke-CaseStoreMaintenance $sr
+T 'store-maintenance-threshold' @($r, @(Get-ChildItem (Join-Path $sr 'data\backup') -Filter 'cases.*.tsv').Count, ((Get-Item $p.Cases).Length -lt 100KB)) @($true, 1, $true)
+Remove-Item $sr -Recurse -Force
 Complete-Tests

@@ -17,6 +17,21 @@ function Get-CaseStorePath([string]$Root) {
     [pscustomobject]@{ Dir = $dir; Cases = (Join-Path $dir 'cases.tsv'); Days = (Join-Path $dir 'case_days.tsv') }
 }
 
+# At app start: when cases.tsv is over 1 MB and more than 30% of one doctor's case lines no longer count, copy both files to data\backup and compress.
+function Invoke-CaseStoreMaintenance([string]$Root) {
+    $p = Get-CaseStorePath $Root
+    if (-not (Test-Path -LiteralPath $p.Cases) -or (Get-Item -LiteralPath $p.Cases).Length -le 1MB) { return $false }
+    $docs = @(Read-CaseLines $p.Days | Where-Object { $_ -ne $script:CaseDaysHeader } | ForEach-Object { ($_ -split "`t")[0] } | Select-Object -Unique)
+    $worst = 0.0; foreach ($d in $docs) { $g = (Import-CaseStore $Root $d).Garbage; if ($g -gt $worst) { $worst = $g } }
+    if ($worst -le 0.3) { return $false }
+    $bk = [IO.Path]::Combine($p.Dir, 'backup'); New-Item -ItemType Directory -Force $bk | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    Copy-Item -LiteralPath $p.Cases -Destination ([IO.Path]::Combine($bk, "cases.$stamp.tsv")) -Force
+    Copy-Item -LiteralPath $p.Days -Destination ([IO.Path]::Combine($bk, "case_days.$stamp.tsv")) -Force
+    Compress-CaseStore $Root
+    $true
+}
+
 function ConvertTo-CaseField($Value) { ("$Value" -replace "[`t`r`n]", ' ').Trim() }
 
 $script:CaseInv = [Globalization.CultureInfo]::InvariantCulture

@@ -57,6 +57,20 @@ function Test-CaseWorkday([datetime]$Day, $Cfg) {
     (($Cfg.Weekdays -contains $dow) -or ($dow -eq 0 -and $Cfg.Weekdays -contains 7)) -and -not (Test-Holiday $Day $Cfg)
 }
 
+# Training-year start dates from the academic year (starts 1 March): year k began (AY-k+1)-03-01.
+function Get-CaseYearDefaults([datetime]$Today) {
+    $ay = if ($Today.Month -ge 3) { $Today.Year } else { $Today.Year - 1 }
+    @{ '1' = [datetime]::new($ay, 3, 1); '2' = [datetime]::new($ay - 1, 3, 1); '3' = [datetime]::new($ay - 2, 3, 1) }
+}
+
+# One-time notice per academic year (settings caseTally.yearCheckedFor); '' when none is due.
+function Get-YearCheckNotice($Cfg, [datetime]$Today) {
+    if ($Today.Month -lt 3) { return '' }
+    $done = ''; if ($Cfg -and $Cfg.CaseTally -and $Cfg.CaseTally.PSObject.Properties['yearCheckedFor']) { $done = [string]$Cfg.CaseTally.yearCheckedFor }
+    if ($done -eq [string]$Today.Year) { return '' }
+    '새 학년도입니다. 전공의 연차를 확인하세요.'
+}
+
 # Days still to read, oldest first: $Start .. $Today-1, working days only, never read / failed once / provisional / reset.
 function Get-CasePendingDays($Days, [datetime]$Start, [datetime]$Today, $Cfg) {
     $out = New-Object System.Collections.Generic.List[datetime]
@@ -65,7 +79,11 @@ function Get-CasePendingDays($Days, [datetime]$Start, [datetime]$Today, $Cfg) {
         $st = if ($Days) { $Days[$d.ToString('yyyy-MM-dd')] } else { $null }
         if (-not $st) { $out.Add($d); continue }
         switch ($st.Status) {
-            'failed'      { if ([int]$st.Fails -lt 2) { $out.Add($d) } }
+            'failed'      {
+                $f = [int]$st.Fails
+                if ($f -lt 2) { $out.Add($d) }
+                elseif ($f -lt 5 -and $st.ReadAt -and ($Today - [datetime]$st.ReadAt).TotalDays -ge 7) { $out.Add($d) }   # tried again a week after the last failure, at most 5 times
+            }
             'provisional' { $out.Add($d) }
             'reset'       { $out.Add($d) }
             default       {}

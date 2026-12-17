@@ -3,6 +3,7 @@
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient
 foreach ($f in 'core\Core.ps1', 'core\SlotPlan.ps1', 'io\Config.ps1', 'ui\ResidentDialog.ps1', 'io\EmrAutomation.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\CaseWorker.ps1', 'io\OcrCheck.ps1', 'ui\CaseTallyView.ps1') { . (Join-Path $root $f) }
 $ErrorActionPreference = 'Stop'
+function Get-CaseYearDefaults([datetime]$Today) { @{ '1' = [datetime]'2026-03-02'; '2' = [datetime]'2025-03-01'; '3' = [datetime]'2024-03-01' } }   # fixed so the tests do not depend on today's date
 
 $tmpRoot = Join-Path $env:TEMP ('caseview_' + [guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path (Join-Path $tmpRoot 'config') -Force)
