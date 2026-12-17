@@ -120,13 +120,10 @@ $onTreat = {
     Set-Status '메모장에서 고치고 저장하면, 조건 화면을 다시 열 때 반영됩니다.'
 }
 $btnTreat.Add_Click($onTreat)
-# Holiday list runs out at the end of each year: warn 60 days ahead (config\holidays.json must be extended by hand)
+# Holiday list runs out at the end of each year: warn 60 days ahead. Extra days go in config\holidays.local.json (kept across updates).
 function Get-HolidayWarning {
-    $last = @($cfg.Holidays + $cfg.HolidayAdd | Where-Object { $_ } | ForEach-Object { try { [datetime]::ParseExact(([string]$_).Substring(0, 10), 'yyyy-MM-dd', $null) } catch { } } | Sort-Object) | Select-Object -Last 1
-    if (-not $last) { return '※ 공휴일 목록(config\holidays.json)이 비어 있습니다.' }
-    $end = Get-RangeEnd (Get-SlotTargetStart (Get-Date).Date '6개월' $cfg) $cfg   # the farthest lookup (R10)
-    if ($last -lt $end -or ($last - (Get-Date).Date).TotalDays -lt 60) { return "※ 공휴일 목록이 $($last.ToString('yyyy-MM-dd'))까지만 있습니다. config\holidays.json에 다음 해 공휴일을 추가하세요." }
-    ''
+    try { $end = Get-RangeEnd (Get-SlotTargetStart (Get-Date).Date '6개월' $cfg) $cfg } catch { $end = (Get-Date).Date.AddDays(200) }   # the farthest lookup (R10)
+    (Get-HolidayCoverage $cfg (Get-Date) $end).Warning
 }
 $form.Add_Shown({ $hw = Get-HolidayWarning; if ($hw) { Set-Status $hw } })
 # First run on this PC / Windows user: name, login department, password (once). Runs before the case tally auto-start below.
