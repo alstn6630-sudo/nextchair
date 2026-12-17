@@ -84,4 +84,5 @@ $st = Import-CaseStore $r 'ZZ의사'; T 'filled-cleared-by-read' @($st.Days['202
 Add-CaseDayStatus $r 'ZZ의사' @($d1) 'memo-filled'; Compress-CaseStore $r
 $st = Import-CaseStore $r 'ZZ의사'; T 'filled-survives-compress' @($st.Days['2027-01-04'].MemoFilled, $st.Days['2027-01-04'].Status) @($true, 'done')
 foreach ($x in $tmps) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue }
+T 'cr-alone-with-memo' (Get-CaseCategory '#36 CR' '10분 늦음') '미분류'
 Complete-Tests

@@ -1,7 +1,7 @@
 ﻿# App.ps1 - WinForms front end. Run via run.cmd (needs -STA).
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $root 'ui\AppInfo.ps1')
-. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'). (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1'); . (Join-Path $root 'io\OcrCheck.ps1'); . (Join-Path $root 'io\Update.ps1'); . (Join-Path $root 'ui\UpdateView.ps1'); . (Join-Path $root 'ui\Format.ps1')
+. (Join-Path $root 'core\Core.ps1'); . (Join-Path $root 'io\Config.ps1'); . (Join-Path $root 'io\EmrAutomation.ps1'); . (Join-Path $root 'io\ScreenReader.ps1'); . (Join-Path $root 'io\SessionReader.ps1'); . (Join-Path $root 'io\FastEmr.ps1'); . (Join-Path $root 'io\TabSwitch.ps1'); . (Join-Path $root 'io\Credential.ps1'); . (Join-Path $root 'io\Flow.ps1'); . (Join-Path $root 'io\OcrCheck.ps1'); . (Join-Path $root 'io\Update.ps1'); . (Join-Path $root 'ui\UpdateView.ps1'); . (Join-Path $root 'ui\Format.ps1')
 foreach ($f in 'ui\ResidentDialog.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\EmrDateTyped.ps1', 'io\AgentCursor.ps1', 'io\CaseFlow.ps1', 'io\CaseWorker.ps1', 'ui\CaseTallyView.ps1') { . (Join-Path $root $f) }   # case tally tab
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -113,7 +113,7 @@ function Show-DoctorNameDialog {
     $name = $tb.Text.Trim()
     $p = Join-Path $root 'config\settings.json'
     $s = Get-Content $p -Raw -Encoding UTF8 | ConvertFrom-Json; $s.emr.doctorName = $name
-    [IO.File]::WriteAllText($p, ($s | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
+    Write-JsonFileAtomic $p $s 8
     $cfg.DoctorName = $name; $form.Text = (Get-AppTitle $name)
     $true
 }
@@ -452,7 +452,6 @@ try {
 }
 $form.Add_Shown({ if ($script:CaseView -and $cfg.CaseTally.autoStart -and $cfg.DoctorName) { if (Assert-KoreanOcr -Quiet) { [void](Start-CaseAuto) } else { Set-Status '※ 한국어 OCR이 없어 자동 읽기를 시작하지 않았습니다. [빈 시간 조회]를 누르면 설치 안내가 나옵니다.' } } })   # it was on when the program was last closed
 $form.Add_Shown({
-    Confirm-UpdateStarted $root $script:AppVersion   # the updater waits for this line; without it the old version is put back
     $rb = Get-UpdateRollbackNotice $root $script:AppVersion; if ($rb) { Set-Status $rb }
     $done = Get-UpdateJustApplied $root $script:AppVersion; if ($done) { Set-Status "업데이트했습니다: $done" }   # once, after an update
     $form.BeginInvoke([Action]{ Start-UpdateCheck $false }) | Out-Null
@@ -470,5 +469,6 @@ $form.Add_FormClosing({ param($s, $e)
 })
 $form.Add_FormClosed({ if ($script:CaseView) { $script:CaseView.Timer.Stop() } })
 $form.Add_FormClosed({ $script:Last = $null; Clear-Timetable; Clear-Temp; try { $script:InstanceMutex.ReleaseMutex() } catch {} })
+Confirm-UpdateStarted $root $script:AppVersion   # the updater waits for this line (before any dialog that waits for the user); without it the old version is put back
 [void]$form.ShowDialog()
 

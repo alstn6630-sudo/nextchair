@@ -13,7 +13,9 @@ if (-not $Auto) {
     $a = Read-Host '계속하려면 Y를 입력하고 Enter를 누르세요'
     if ($a -notmatch '^[yY]') { Write-Host '취소했습니다.'; exit 0 }
 }
-$ok = Invoke-UpdateRestoreBackup $appRoot $bk.FullName
+$mx = New-Object System.Threading.Mutex($false, 'Local\nextchair-update')
+if (-not $mx.WaitOne(0)) { Write-Host '업데이트가 진행 중입니다. 잠시 뒤 다시 하세요.'; exit 0 }   # the updater holds this while it replaces files
+$ok = Invoke-UpdateRestoreBackup $appRoot $bk.FullName @() -KeepUserFiles   # the settings, doctor list and case data of today stay
 Remove-Item -LiteralPath $flag -Force -ErrorAction SilentlyContinue
 $ver = ($bk.Name -replace '_\d{8}-\d{6}$', '')
 Write-UpdateLogLine $appRoot 'restored' $ver '' $(if ($ok) { 'ok' } else { 'partial' })

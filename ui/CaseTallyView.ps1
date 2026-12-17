@@ -209,7 +209,7 @@ function Save-CaseAutoStart([string]$Root, [bool]$On) {
     $r = Read-JsonFile $p; if (-not $r.Ok) { throw (New-SettingsBrokenError) }; $s = $r.Data
     if (-not $s.caseTally) { $s | Add-Member -NotePropertyName caseTally -NotePropertyValue ([pscustomobject]@{ startDate = '2025-03-01'; autoStart = $On; pauseSeconds = 3; todayRefreshMinutes = 60 }) -Force }
     else { $s.caseTally.autoStart = $On }
-    [IO.File]::WriteAllText($p, ($s | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $true))
+    Write-JsonFileAtomic $p $s 8
 }
 
 # Marks working days between the two dates as unread; reading picks them up again in order. Shown rows stay until then.

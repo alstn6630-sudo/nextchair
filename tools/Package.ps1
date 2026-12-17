@@ -92,7 +92,7 @@ function Write-Sha([string]$ZipPath, [string]$ShownName = '') {
 }
 $dirs = 'logs', 'temp'
 New-ZipFromList (Join-Path $OutDir "nextchair-$Version-full.zip") $fullFiles $dirs
-New-ZipFromList (Join-Path $OutDir "cua-driver-$toolVer.zip") @($cuaBin | Where-Object { $_ -notlike '*/VERSION' } ; 'tools/cua-driver/VERSION')
+New-ZipFromList (Join-Path $OutDir "cua-driver-$toolVer.zip") @($cuaBin | Where-Object { $_ -notlike '*/VERSION' } ; 'tools/cua-driver/VERSION'; 'tools/cua-driver/SHA256SUMS')
 New-ZipFromList (Join-Path $OutDir "nextchair-$Version.zip") $bodyFiles $dirs
 Copy-Item (Join-Path $OutDir "nextchair-$Version-full.zip") (Join-Path $OutDir 'nextchair-full.zip')   # same bytes, fixed name
 foreach ($z in Get-ChildItem $OutDir -Filter '*.zip') { Write-Sha $z.FullName }

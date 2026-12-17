@@ -111,4 +111,13 @@ $o5 = New-OldTree; [void](Invoke-UpdateApply -Root $o5 -NewDir (New-NewTree) -Ol
 $bkx = Get-LatestCompleteBackup $o5
 T 'restore-previous-latest-complete' @(($bkx.Name -match '^1\.0\.4_'), (Invoke-UpdateRestoreBackup $o5 $bkx.FullName), (Get-Txt "$o5\ui\App.ps1"), (Test-Path "$o5\io\Y.ps1")) @($true, $true, 'old app 1.0.4', $false)
 foreach ($p in $tmps) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
+# review fixes: SHA256SUMS arrives even when the tools version is unchanged; a manual restore keeps today's user files
+$o5 = New-OldTree; $n5 = New-NewTree; W "$n5\tools\cua-driver\SHA256SUMS" 'abc  x'
+[void](Invoke-UpdateApply -Root $o5 -NewDir $n5 -OldVersion '1.0.4' -NewVersion '1.1.0' -NoRestart)
+T 'sums-installed-when-missing' (Test-Path "$o5\tools\cua-driver\SHA256SUMS") $true
+$bk5 = Get-LatestCompleteBackup $o5
+W "$o5\config\settings.json" '{"emr":{"doctorName":"TODAY"}}'
+[void](Invoke-UpdateRestoreBackup $o5 $bk5.FullName @() -KeepUserFiles)
+T 'restore-keeps-user-settings' (Get-Content "$o5\config\settings.json" -Raw) '{"emr":{"doctorName":"TODAY"}}'
+T 'restore-still-restores-code' ((Get-Content "$o5\ui\App.ps1" -Raw) -match 'old app') $true
 Complete-Tests

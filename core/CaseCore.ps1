@@ -208,6 +208,7 @@ function Test-CaseBridgeRange([string]$T) {
 # Plan first (Q8): the plan alone decides; the memo is only read to raise a row the plan left unclassified.
 function Get-CaseCategory([string]$Plan, [string]$Memo = '') {
     $c = Get-CaseCategoryText "$Plan"
+    if ($c -eq '미분류' -and "$Plan" -match '^[\s#0-9,/-]*[cC][rR][\s#0-9,/-]*$') { return (Get-CaseCategoryText "$Memo") }   # "CR" alone is no crown: only the memo itself may raise it (Q8)
     if ($c -eq '미분류' -and "$Memo".Trim()) { return (Get-CaseCategoryText ("$Plan $Memo")) }
     $c
 }

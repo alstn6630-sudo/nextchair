@@ -71,7 +71,7 @@ function Get-LatestCompleteBackup([string]$Root) {
 }
 
 # Puts the files of a backup folder back; files the backup does not have are removed from the code folders (core, io, ui, tools without cua-driver). $true when nothing was left over.
-function Invoke-UpdateRestoreBackup([string]$Root, [string]$BackupDir, $Added = @()) {
+function Invoke-UpdateRestoreBackup([string]$Root, [string]$BackupDir, $Added = @(), [switch]$KeepUserFiles) {
     $left = 0
     foreach ($a in @($Added)) { try { Remove-Item -LiteralPath $a -Force -ErrorAction Stop } catch { $left++ } }
     if (-not (Test-Path -LiteralPath $BackupDir)) { return $false }
@@ -79,6 +79,7 @@ function Invoke-UpdateRestoreBackup([string]$Root, [string]$BackupDir, $Added = 
     $have = @{}
     foreach ($f in @(Get-ChildItem -LiteralPath $BackupDir -Recurse -File -Force)) {
         $rel = $f.FullName.Substring($bb.Length + 1); if ($rel -eq '.complete') { continue }
+        if ($KeepUserFiles -and $rel -like 'config\*' -and (Test-Path -LiteralPath (Join-Path $Root $rel))) { continue }   # settings the user changed since then stay
         $have[$rel.ToLowerInvariant()] = $true
         try { $to = Join-Path $Root $rel; $d = Split-Path $to -Parent; if (-not (Test-Path -LiteralPath $d)) { [void](New-Item -ItemType Directory -Path $d -Force) }; Copy-Item -LiteralPath $f.FullName -Destination $to -Force -ErrorAction Stop } catch { $left++ }
     }
@@ -149,6 +150,10 @@ function Invoke-UpdateApply([string]$Root, [string]$NewDir, [string]$ToolsDir = 
             $t = Join-Path (Join-Path $Root 'config') $f.Name; if (-not (Test-Path $t)) { [void]$added.Add($t) }; Copy-Item -LiteralPath $f.FullName -Destination $t -Force -ErrorAction Stop
         }
         if ($ToolsDir) { Copy-UpdateTree (Join-Path $ToolsDir 'tools\cua-driver') (Join-Path $Root 'tools\cua-driver') $added }
+        else {   # same tools version: the hash list an older install lacks still has to arrive (the program checks the tools against it)
+            $ns = Join-Path $NewDir 'tools\cua-driver\SHA256SUMS'; $os = Join-Path $Root 'tools\cua-driver\SHA256SUMS'
+            if ((Test-Path -LiteralPath $ns) -and -not (Test-Path -LiteralPath $os)) { [void]$added.Add($os); Copy-Item -LiteralPath $ns -Destination $os -Force -ErrorAction Stop }
+        }
         # 5. settings: only keys the new version has and the user's file lacks; update.json: an empty repo takes the new default
         $code = 'settings'
         $sp = Join-Path $Root 'config\settings.json'; $sdp = Join-Path $NewDir 'config\settings.default.json'
@@ -181,7 +186,7 @@ function Invoke-UpdateApply([string]$Root, [string]$NewDir, [string]$ToolsDir = 
         } catch {}
         Write-UpdateLogLine $Root 'ok' $OldVersion $NewVersion $Note
     } else {
-        [void](Invoke-UpdateRestoreBackup $Root $backup $added)
+        if ($code -ne 'backup') { [void](Invoke-UpdateRestoreBackup $Root $backup $added) }   # a half-made backup must never be "restored": that would delete program files
         try { if (Test-Path -LiteralPath $flag) { Remove-Item -LiteralPath $flag -Force } } catch {}
         Write-UpdateLogLine $Root 'fail' $OldVersion $NewVersion "$code`t$etype"
     }
@@ -209,4 +214,7 @@ function Invoke-UpdateApply([string]$Root, [string]$NewDir, [string]$ToolsDir = 
     } elseif (-not $ok -and -not $NoRestart -and -not $Starter) { try { Start-Process -FilePath (Join-Path $Root 'NextChair.cmd') -WorkingDirectory $Root } catch {} }
     $ok
 }
+$script:UpdMutex = $null
+if ($Root -and $NewDir) { $script:UpdMutex = New-Object System.Threading.Mutex($false, 'Local\nextchair-update'); [void]$script:UpdMutex.WaitOne(60000) }   # Restore-Previous -Auto stays out while this runs
 if ($Root -and $NewDir) { $r = Invoke-UpdateApply -Root $Root -NewDir $NewDir -ToolsDir $ToolsDir -WaitPid $WaitPid -OldVersion $OldVersion -NewVersion $NewVersion -Note $Note -NoRestart:$NoRestart -StartCheckSeconds $StartCheckSeconds; exit $(if ($r) { 0 } else { 1 }) }
+if ($script:UpdMutex) { try { $script:UpdMutex.ReleaseMutex() } catch {} }
