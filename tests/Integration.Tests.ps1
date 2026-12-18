@@ -67,7 +67,7 @@ T 'ui-case-toggle' ($null -ne $script:CaseView.Toggle) $true
 T 'ui size' @($form.Width, $form.Height, $form.MinimumSize.Width, $form.MinimumSize.Height) @(1180, 780, 1000, 680)
 T 'ui no calendar' ($null -eq (Get-Command Update-Calendar -ErrorAction SilentlyContinue)) $true
 T 'ui host anchor' ($tt.Host.Anchor.ToString()) 'Top, Bottom, Left, Right'
-T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,문제 보고…,업데이트 확인'
+T 'ui-settings-menu' ((@($mnuSet.Items | Where-Object { $_ -isnot [System.Windows.Forms.ToolStripSeparator] } | ForEach-Object { $_.Text })) -join ',') '결과 복사,다음 5일 보기,EMR 로그인 정보,내 이름(PC 주인) 설정,진료 목록 열기,문제 보고…,케이스 학년 시작일…,업데이트 확인'
 function Get-OwnVisible($c) { [System.Windows.Forms.Control].GetMethod('GetState', [Reflection.BindingFlags]'NonPublic,Instance').Invoke($c, @(2)) }
 $btnBackCond.Enabled = $false; $sw1 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick)); $btnBackCond.Enabled = $true; $sw2 = @((Get-OwnVisible $btnCancel), (Get-OwnVisible $btnBackCond), (Get-OwnVisible $btnBackPick))
 T 'ui-back-cancel-swap' @($sw1 + $sw2) @($true, $false, $false, $false, $true, $true)
@@ -130,7 +130,7 @@ T 'ui-lock-wait-inside-try' (($runSrc.IndexOf('try {') -ge 0) -and ($runSrc.Inde
 T 'ui-run-disables-case-buttons' ([bool]($runSrc -match 'Set-CaseButtonsEnabled \$false') -and [bool]($runSrc -match 'Set-CaseButtonsEnabled \$true')) $true
 T 'ui-close-blocks-second-close' ([bool]($appSrc -match '\$script:CaseCloseDone')) $true
 T 'ui-run-yields' ([bool]($appSrc -match '\.Yield = \$true')) $true
-T 'ui-doc-change-stops-worker' ([bool]($appSrc -match 'Show-DoctorNameDialog[\s\S]{0,600}Stop-CaseAuto')) $true
+T 'ui-doc-change-stops-worker' ([bool]($appSrc -match 'Show-DoctorNameDialog[\s\S]{0,600}Update-CaseOwner') -and [bool]((Get-Content (Join-Path $root 'ui\CaseTallyView.ps1') -Raw -Encoding UTF8) -match 'function Update-CaseOwner[\s\S]{0,200}Stop-CaseAuto')) $true
 T 'ui-close-stops-worker' ([bool]($appSrc -match 'Add_FormClosing[\s\S]{0,800}Stop-CaseAuto')) $true
 $diag = [regex]::Match($appSrc, 'function Save-Diagnostics[\s\S]*?\$btnDiag\.Add_Click').Value
 T 'diag-no-data' @(($diag.Length -gt 0), ([bool]($diag -match "data\\|cases\.tsv|case_days"))) @($true, $false)
