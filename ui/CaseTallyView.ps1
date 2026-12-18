@@ -249,7 +249,7 @@ function Show-CaseRangeDialog {
     $ok = New-Object Windows.Forms.Button; $ok.Text = '다시 읽기'; $ok.DialogResult = 'OK'; $ok.SetBounds(132, 104, 90, 30); $f.Controls.Add($ok)
     $no = New-Object Windows.Forms.Button; $no.Text = '취소'; $no.DialogResult = 'Cancel'; $no.SetBounds(228, 104, 90, 30); $f.Controls.Add($no)
     $f.AcceptButton = $ok; $f.CancelButton = $no
-    try { if ($f.ShowDialog() -eq 'OK') { return @($a.Value.Date, $b.Value.Date) } } finally { $f.Dispose() }
+    try { if ($f.ShowDialog([System.Windows.Forms.Form]::ActiveForm) -eq 'OK') { return @($a.Value.Date, $b.Value.Date) } } finally { $f.Dispose() }
     $null
 }
 

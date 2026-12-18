@@ -12,7 +12,7 @@ function Show-UpdateDialog($Offer, [string]$Current) {
     $b1 = New-Object System.Windows.Forms.Button; $b1.Text = '지금 업데이트'; $b1.SetBounds(212, 282, 130, 34); $b1.DialogResult = 'Yes'; $f.Controls.Add($b1)
     $b2 = New-Object System.Windows.Forms.Button; $b2.Text = '나중에'; $b2.SetBounds(350, 282, 94, 34); $b2.DialogResult = 'No'; $f.Controls.Add($b2)
     $f.AcceptButton = $b1; $f.CancelButton = $b2
-    try { if ($f.ShowDialog() -eq 'Yes') { 'now' } else { 'later' } } finally { $f.Dispose() }
+    try { if ($f.ShowDialog([System.Windows.Forms.Form]::ActiveForm) -eq 'Yes') { 'now' } else { 'later' } } finally { $f.Dispose() }
 }
 
 # Asks GitHub in a background runspace (the window never waits). Calls $OnResult (UI thread) with the release or $null.
