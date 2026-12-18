@@ -5,6 +5,7 @@ $root = Split-Path $PSScriptRoot -Parent
 foreach ($f in 'ui\ResidentDialog.ps1', 'core\CaseCore.ps1', 'io\CaseStore.ps1', 'io\EmrLock.ps1', 'io\EmrDateTyped.ps1', 'io\AgentCursor.ps1', 'io\CaseFlow.ps1', 'io\CaseWorker.ps1', 'ui\CaseTallyView.ps1') { . (Join-Path $root $f) }   # case tally tab
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
+try { [System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException) } catch {}   # must come before the first window exists
 
 Initialize-UserConfig $root   # missing user files come from *.default.json; a leftover personal name is removed from columns.json
 [void](ConvertTo-ResidentListV2 $root)   # one-time: old doctors.json + caseTally.residents become one list (backed up first)
@@ -118,7 +119,7 @@ function Show-DoctorNameDialog {
     $true
 }
 $onDoc = { $oldOwner = $cfg.DoctorName; if (Show-DoctorNameDialog) {
-    if ($script:CaseView) { [void](Stop-CaseAuto); Update-CaseViewStore }   # case reading stops (EMR put back); the new doctor's data is shown
+    if ($script:CaseView) { Update-CaseOwner $oldOwner $cfg.DoctorName }   # case reading stops (EMR put back); the new name takes over the owner's cases
     if ($oldOwner -and $script:PickedDoctor -eq $oldOwner) { $script:PickedDoctor = $cfg.DoctorName }   # the owner's entry follows the new name
     Update-SlotDoctorList $script:PickedDoctor
     Set-Status "내 이름을 '$($cfg.DoctorName)'(으)로 저장했습니다." } }
@@ -431,10 +432,11 @@ function Start-UpdateCheck([bool]$Manual) {
     })
 }
 $onUpdateCheck = { Start-UpdateCheck $true }
+$onYearStart = { if ($script:CaseView) { Show-CaseYearStartDialog } }
 # [설정 ▾] menu: the same actions as the hidden buttons, enabled the same way (usable on all three screens)
 $mnuSet = New-Object System.Windows.Forms.ContextMenuStrip; $mnuSet.Font = New-Object System.Drawing.Font('Malgun Gothic', 10)
 $mnuMap = @()
-foreach ($e in @(@($btnCopy, $onCopy), @($btnNext, $onNext), $null, @($btnLogin, $onLogin), @($btnDoc, $onDoc), @($btnTreat, $onTreat), @($btnDiag, $onDiag), $null, @([pscustomobject]@{ Text = '업데이트 확인'; Enabled = $true }, $onUpdateCheck))) {
+foreach ($e in @(@($btnCopy, $onCopy), @($btnNext, $onNext), $null, @($btnLogin, $onLogin), @($btnDoc, $onDoc), @($btnTreat, $onTreat), @($btnDiag, $onDiag), $null, @([pscustomobject]@{ Text = '케이스 학년 시작일…'; Enabled = $true }, $onYearStart), @([pscustomobject]@{ Text = '업데이트 확인'; Enabled = $true }, $onUpdateCheck))) {
     if ($null -eq $e) { [void]$mnuSet.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)); continue }
     $mi = New-Object System.Windows.Forms.ToolStripMenuItem($e[0].Text); $mi.Add_Click($e[1]); [void]$mnuSet.Items.Add($mi); $mnuMap += , @($mi, $e[0])
 }
@@ -453,6 +455,7 @@ try {
 $form.Add_Shown({ if ($script:CaseView -and $cfg.CaseTally.autoStart -and $cfg.DoctorName) { if (Assert-KoreanOcr -Quiet) { [void](Start-CaseAuto) } else { Set-Status '※ 한국어 OCR이 없어 자동 읽기를 시작하지 않았습니다. [빈 시간 조회]를 누르면 설치 안내가 나옵니다.' } } })   # it was on when the program was last closed
 $form.Add_Shown({
     $rb = Get-UpdateRollbackNotice $root $script:AppVersion; if ($rb) { Set-Status $rb }
+    elseif ($script:CaseView) { $yn = Get-YearCheckNotice $cfg (Get-Date); if ($yn) { Set-Status $yn } }
     $done = Get-UpdateJustApplied $root $script:AppVersion; if ($done) { Set-Status "업데이트했습니다: $done" }   # once, after an update
     $form.BeginInvoke([Action]{ Start-UpdateCheck $false }) | Out-Null
 })
@@ -469,6 +472,14 @@ $form.Add_FormClosing({ param($s, $e)
 })
 $form.Add_FormClosed({ if ($script:CaseView) { $script:CaseView.Timer.Stop() } })
 $form.Add_FormClosed({ $script:Last = $null; Clear-Timetable; Clear-Temp; try { $script:InstanceMutex.ReleaseMutex() } catch {} })
+# A screen handler that throws must not close the program or show a raw error: log the kind, say it in plain words.
+[System.Windows.Forms.Application]::add_ThreadException({ param($s, $e)
+    try { Write-Log ('ui-error ' + $e.Exception.GetType().Name) } catch {}
+    try { Set-Status '※ 예상하지 못한 문제가 생겼습니다. [설정 ▾] → 문제 보고…로 알려 주세요. 프로그램은 계속 쓸 수 있습니다.' } catch {}
+})
+# a small screen / high display scale: the window never starts larger than the usable area
+$wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+if ($form.Width -gt $wa.Width -or $form.Height -gt $wa.Height) { $form.MinimumSize = New-Object System.Drawing.Size([math]::Min(1000, $wa.Width), [math]::Min(680, $wa.Height)); $form.Size = New-Object System.Drawing.Size([math]::Min($form.Width, $wa.Width), [math]::Min($form.Height, $wa.Height)) }
 Confirm-UpdateStarted $root $script:AppVersion   # the updater waits for this line (before any dialog that waits for the user); without it the old version is put back
 [void]$form.ShowDialog()
 

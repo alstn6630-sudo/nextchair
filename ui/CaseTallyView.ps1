@@ -328,6 +328,39 @@ function Select-CaseResident([string]$Name, [switch]$Force) {
     $true
 }
 
+# The PC owner's name changed (settings): reading stops, and if the owner's cases were on screen the new name takes them over.
+function Update-CaseOwner([string]$OldName, [string]$NewName) {
+    $cv = $script:CaseView; if (-not $cv) { return }
+    [void](Stop-CaseAuto)
+    if ($cv.SelOwner -or "$($cv.Doctor)" -eq $OldName) {
+        $cv.Doctor = $NewName; $cv.SelOwner = $true; $cv.StartDate = Get-CaseViewStartText
+        $cv.Sync = New-CaseSync $cv.Root $cv.Doctor $cv.StartDate; $cv.Open = @{}
+    }
+    Update-CaseResidentCombo; Update-CaseViewStore
+}
+
+# [설정 ▾] -> 학년 시작일: the day each year's training starts (the tally counts from there). Saving also marks this academic year as checked.
+function Show-CaseYearStartDialog {
+    $cv = $script:CaseView; if (-not $cv) { return }
+    $f = New-Object Windows.Forms.Form; $f.Text = '학년 시작일'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+    $f.StartPosition = 'CenterParent'; $f.ClientSize = New-Object System.Drawing.Size(300, 190); $f.Font = New-Object System.Drawing.Font('Malgun Gothic', 10)
+    $pk = @{}
+    foreach ($y in 1..3) {
+        $l = New-Object Windows.Forms.Label; $l.Text = "$y년차"; $l.SetBounds(16, 18 + ($y - 1) * 40, 60, 24); $f.Controls.Add($l)
+        $d = New-Object Windows.Forms.DateTimePicker; $d.Format = 'Short'; $d.SetBounds(86, 16 + ($y - 1) * 40, 190, 26); $d.Value = (Get-CaseYearStart $cv.Cfg $y); $f.Controls.Add($d); $pk[$y] = $d
+    }
+    $ok = New-Object Windows.Forms.Button; $ok.Text = '저장'; $ok.DialogResult = 'OK'; $ok.SetBounds(100, 142, 84, 30); $f.Controls.Add($ok)
+    $no = New-Object Windows.Forms.Button; $no.Text = '취소'; $no.DialogResult = 'Cancel'; $no.SetBounds(192, 142, 84, 30); $f.Controls.Add($no)
+    $f.AcceptButton = $ok; $f.CancelButton = $no
+    try {
+        if ($f.ShowDialog([System.Windows.Forms.Form]::ActiveForm) -ne 'OK') { return }
+        $vals = @{}; foreach ($y in 1..3) { $vals["$y"] = ConvertTo-CaseDateText $pk[$y].Value.Date }
+        $yr = (Get-CaseYearDefaults (Get-Date))['1'].Year
+        Update-CaseTallySettings { param($t) $t | Add-Member -NotePropertyName yearStarts -NotePropertyValue ([pscustomobject]$vals) -Force; $t | Add-Member -NotePropertyName yearCheckedFor -NotePropertyValue $yr -Force }
+    } finally { $f.Dispose() }
+    [void](Select-CaseResident "$($cv.Doctor)" -Force)
+}
+
 # Adds a resident or changes a year (the owner's too). $false for an empty name or a year outside 1-3.
 function Set-CaseResident([string]$Name, [int]$Year) {
     $cv = $script:CaseView; $Name = $Name.Trim()
